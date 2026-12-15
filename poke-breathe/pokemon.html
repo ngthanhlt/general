@@ -7,7 +7,7 @@
 <title>Pokemon Visitor</title>
 <style>
   :root {
-    --scene-size: min(92vmin, 390px);
+    --scene-size: min(84vmin, 390px);
     --sprite-size: min(54vmin, 212px);
     --sky-1: rgba(169, 205, 255, .19);
     --sky-2: rgba(220, 193, 255, .15);
@@ -114,6 +114,36 @@
     23% { opacity: calc(var(--particle-opacity) * .72); }
     57% { transform: translate3d(var(--dx, 5px), -10px, 0) scale(.96); opacity: var(--particle-opacity); }
     84% { opacity: .05; }
+  }
+
+  /* Pokemon-native battle terrain, chosen from habitat + type. */
+  .battle-terrain {
+    position: absolute;
+    left: var(--terrain-left, 50%);
+    top: var(--terrain-top, 60%);
+    width: var(--terrain-width, min(72%, 268px));
+    height: var(--terrain-height, min(23%, 84px));
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    background-image: var(--terrain-image, url("https://play.pokemonshowdown.com/fx/bg-meadow.png"));
+    background-size: var(--terrain-bg-size, 235% auto);
+    background-position: var(--terrain-bg-position, 50% 79%);
+    filter: saturate(.90) brightness(1.02);
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 0 48%, rgba(0,0,0,.82) 61%, transparent 82%);
+    mask-image: radial-gradient(ellipse at center, #000 0 48%, rgba(0,0,0,.82) 61%, transparent 82%);
+    transition: opacity 420ms ease;
+  }
+
+  .visitor[data-terrain-enabled="1"][data-terrain-ready="1"] .battle-terrain { opacity: .56; }
+
+  @media (prefers-color-scheme: dark) {
+    .visitor[data-terrain-enabled="1"][data-terrain-ready="1"] .battle-terrain {
+      opacity: .42;
+      filter: saturate(.78) brightness(.76);
+    }
   }
 
   .stage {
@@ -339,7 +369,8 @@
   .speed-zone {
     position: absolute;
     left: 50%;
-    bottom: 0;
+    top: 0;
+    bottom: auto;
     width: 100px;
     height: 42px;
     transform: translateX(-50%);
@@ -412,7 +443,7 @@
   }
 
   @media (max-width: 340px), (max-height: 340px) {
-    :root { --scene-size: min(86vmin, 320px); --sprite-size: min(52vmin, 166px); }
+    :root { --scene-size: min(76vmin, 300px); --sprite-size: min(50vmin, 160px); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -425,6 +456,7 @@
 <main class="visitor" id="visitor" aria-label="Hourly Pokemon visitor">
   <div class="atmosphere" aria-hidden="true"></div>
   <div class="aura" aria-hidden="true"></div>
+  <div class="battle-terrain" aria-hidden="true"></div>
   <div class="particles" id="particles" aria-hidden="true"></div>
 
   <button class="stage" id="stage" type="button" aria-label="Interact with the visiting Pokemon">
@@ -467,8 +499,10 @@
   const loading = document.getElementById("loading");
   const speedZone = document.getElementById("speedZone");
   const speedSwitch = document.getElementById("speedSwitch");
+  const battleTerrain = visitor.querySelector(".battle-terrain");
 
   const params = new URLSearchParams(location.search);
+  const terrainParam = (params.get("terrain") || "auto").toLowerCase();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   let species = null;
@@ -480,9 +514,13 @@
   let hoverEmoted = false;
   let currentMeta = null;
   let visibleMetrics = null;
+  let terrainContact = null;
+  let terrainSampleGeneration = 0;
   let currentSpriteObjectURL = null;
   let currentTypes = [];
+  let currentHabitat = null;
   const typeCache = new Map();
+  const habitatCache = new Map();
   const spriteSlowParam = params.get("spriteSlow");
   const requestedSpriteSlow = spriteSlowParam === null || spriteSlowParam.trim() === ""
     ? null
@@ -523,8 +561,12 @@
   }
 
   function activeHour() {
-    const forced = Number(params.get("hour"));
-    return Number.isFinite(forced) && forced >= 0 && forced <= 23 ? forced : new Date().getHours();
+    const hourParam = params.get("hour");
+    if (hourParam !== null && hourParam.trim() !== "") {
+      const forced = Number(hourParam);
+      if (Number.isFinite(forced) && forced >= 0 && forced <= 23) return forced;
+    }
+    return new Date().getHours();
   }
 
   const scenes = {
@@ -628,6 +670,184 @@
       typeCache.set(id, []);
       return [];
     }
+  }
+
+  async function getPokemonHabitat(id) {
+    if (habitatCache.has(id)) return habitatCache.get(id);
+    try {
+      const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`, { cache: "force-cache" });
+      if (!res.ok) throw new Error("habitat fetch failed");
+      const json = await res.json();
+      const habitat = json?.habitat?.name || null;
+      habitatCache.set(id, habitat);
+      return habitat;
+    } catch {
+      habitatCache.set(id, null);
+      return null;
+    }
+  }
+
+  const TERRAIN_ASSETS = {
+    beach: "bg-beach.png",
+    beachshore: "bg-beachshore.png",
+    city: "bg-city.png",
+    dampcave: "bg-dampcave.png",
+    deepsea: "bg-deepsea.png",
+    desert: "bg-desert.png",
+    earthycave: "bg-earthycave.png",
+    forest: "bg-forest.png",
+    icecave: "bg-icecave.png",
+    meadow: "bg-meadow.png",
+    mountain: "bg-mountain.png",
+    river: "bg-river.png",
+    route: "bg-route.png",
+    thunderplains: "bg-thunderplains.png",
+    volcanocave: "bg-volcanocave.png"
+  };
+
+  const TERRAIN_RENDER = {
+    beach: ["235% auto", "50% 80%"],
+    beachshore: ["235% auto", "50% 81%"],
+    city: ["230% auto", "50% 83%"],
+    dampcave: ["235% auto", "50% 82%"],
+    deepsea: ["230% auto", "50% 78%"],
+    desert: ["235% auto", "50% 81%"],
+    earthycave: ["235% auto", "50% 82%"],
+    forest: ["235% auto", "50% 79%"],
+    icecave: ["235% auto", "50% 82%"],
+    meadow: ["235% auto", "50% 79%"],
+    mountain: ["235% auto", "50% 81%"],
+    river: ["235% auto", "50% 78%"],
+    route: ["235% auto", "50% 79%"],
+    thunderplains: ["235% auto", "50% 80%"],
+    volcanocave: ["235% auto", "50% 82%"]
+  };
+
+  const HABITAT_TERRAINS = {
+    cave: ["dampcave", "earthycave", "icecave", "volcanocave"],
+    forest: ["forest", "meadow"],
+    grassland: ["meadow", "route", "thunderplains"],
+    mountain: ["mountain", "earthycave", "icecave", "volcanocave"],
+    rare: ["meadow", "mountain", "deepsea", "city", "thunderplains"],
+    "rough-terrain": ["mountain", "desert", "route", "earthycave"],
+    sea: ["deepsea", "beach", "beachshore", "river"],
+    urban: ["city", "route"],
+    "waters-edge": ["river", "beachshore", "beach"]
+  };
+
+  const TYPE_TERRAINS = {
+    normal: ["route", "meadow", "city"],
+    fire: ["volcanocave", "desert", "mountain"],
+    water: ["river", "beach", "beachshore", "deepsea"],
+    electric: ["thunderplains", "city", "route"],
+    grass: ["forest", "meadow", "route"],
+    ice: ["icecave", "mountain"],
+    fighting: ["mountain", "route", "city"],
+    poison: ["dampcave", "forest", "city"],
+    ground: ["desert", "earthycave", "mountain", "route"],
+    flying: ["mountain", "route", "beachshore", "meadow"],
+    psychic: ["city", "meadow", "mountain"],
+    bug: ["forest", "meadow"],
+    rock: ["mountain", "earthycave", "dampcave"],
+    ghost: ["dampcave", "earthycave", "city"],
+    dragon: ["mountain", "volcanocave", "deepsea"],
+    dark: ["dampcave", "forest", "city"],
+    steel: ["city", "earthycave", "mountain"],
+    fairy: ["meadow", "forest", "beach"]
+  };
+
+  const TERRAIN_FALLBACK_ORDER = [
+    "meadow", "route", "forest", "mountain", "city", "river", "beach",
+    "earthycave", "desert", "dampcave", "beachshore", "thunderplains",
+    "icecave", "deepsea", "volcanocave"
+  ];
+  const TERRAIN_RANK_WEIGHTS = [52, 26, 14, 8];
+
+  function rankedTerrainChoices(types, habitat, id) {
+    const scores = new Map(Object.keys(TERRAIN_ASSETS).map(name => [name, 0]));
+
+    const habitatList = HABITAT_TERRAINS[habitat] || [];
+    const habitatPoints = [14, 10, 7, 4, 2];
+    habitatList.forEach((name, index) => {
+      scores.set(name, (scores.get(name) || 0) + (habitatPoints[index] || 1));
+    });
+
+    (types || []).forEach((type, typeIndex) => {
+      const list = TYPE_TERRAINS[type] || [];
+      const typePoints = typeIndex === 0 ? [8, 5, 3, 2] : [6, 4, 2, 1];
+      list.forEach((name, index) => {
+        scores.set(name, (scores.get(name) || 0) + (typePoints[index] || 1));
+      });
+    });
+
+    if (!habitat && !(types || []).length) {
+      scores.set("meadow", 6);
+      scores.set("route", 5);
+      scores.set("forest", 3);
+      scores.set("mountain", 2);
+    }
+
+    // Rank by habitat/type fit first. A Pokemon-specific hash only breaks ties,
+    // so the same species keeps the same four candidate terrains across hours.
+    const ranked = [...scores.entries()]
+      .sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        const ah = hashString(`terrain-tie:${id}:${a[0]}:${habitat || "none"}:${(types || []).join("-")}`);
+        const bh = hashString(`terrain-tie:${id}:${b[0]}:${habitat || "none"}:${(types || []).join("-")}`);
+        return ah - bh;
+      })
+      .filter(([, score]) => score > 0)
+      .map(([name]) => name);
+
+    for (const name of TERRAIN_FALLBACK_ORDER) {
+      if (!ranked.includes(name)) ranked.push(name);
+      if (ranked.length >= 4) break;
+    }
+    return ranked.slice(0, 4);
+  }
+
+  function chooseTerrain(types, habitat, id) {
+    if (["off", "none", "0", "false"].includes(terrainParam)) return null;
+    const forced = terrainParam === "grass" ? "meadow" : terrainParam;
+    if (forced !== "auto" && TERRAIN_ASSETS[forced]) {
+      visitor.dataset.terrainOptions = forced;
+      visitor.dataset.terrainRank = "1";
+      return forced;
+    }
+
+    const choices = rankedTerrainChoices(types, habitat, id);
+    visitor.dataset.terrainOptions = choices.join(",");
+
+    const roll = hashString(`terrain-roll:${id}:${currentHourKey}:${habitat || "none"}:${(types || []).join("-")}`) % 100;
+    let cumulative = 0;
+    let chosenIndex = 0;
+    for (let i = 0; i < TERRAIN_RANK_WEIGHTS.length; i++) {
+      cumulative += TERRAIN_RANK_WEIGHTS[i];
+      if (roll < cumulative) {
+        chosenIndex = i;
+        break;
+      }
+    }
+    chosenIndex = Math.min(chosenIndex, choices.length - 1);
+    visitor.dataset.terrainRank = String(chosenIndex + 1);
+    return choices[chosenIndex] || "meadow";
+  }
+
+  function applyTerrainChoice(name) {
+    if (!name || !TERRAIN_ASSETS[name]) {
+      visitor.dataset.terrainEnabled = "0";
+      visitor.dataset.terrainReady = "0";
+      delete visitor.dataset.terrain;
+      return;
+    }
+    const [size, position] = TERRAIN_RENDER[name] || ["235% auto", "50% 79%"];
+    visitor.dataset.terrainEnabled = "1";
+    visitor.dataset.terrainReady = "1";
+    visitor.dataset.terrain = name;
+    visitor.style.setProperty("--terrain-image", `url("https://play.pokemonshowdown.com/fx/${TERRAIN_ASSETS[name]}")`);
+    visitor.style.setProperty("--terrain-bg-size", size);
+    visitor.style.setProperty("--terrain-bg-position", position);
+    updateTerrainAnchor();
   }
 
   function spriteCandidates(id, shiny) {
@@ -828,41 +1048,181 @@
     }
   }
 
+  function scanSpriteFrame(meta) {
+    const w = meta.width || pokemon.naturalWidth;
+    const h = meta.height || pokemon.naturalHeight;
+    if (!w || !h) return null;
+
+    const maxSample = 256;
+    const sampleScale = Math.min(1, maxSample / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * sampleScale));
+    const ch = Math.max(1, Math.round(h * sampleScale));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.drawImage(pokemon, 0, 0, cw, ch);
+    const data = ctx.getImageData(0, 0, cw, ch).data;
+
+    let minX = cw, minY = ch, maxX = -1, maxY = -1;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        if (data[(y * cw + x) * 4 + 3] > 18) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+
+    // Estimate the ground-contact point from the lowest visible band. Use
+    // row centers plus a weighted pixel median so broad bases (Ditto/Diglett),
+    // two-footed sprites, and asymmetric poses all stay stable.
+    const visibleW = Math.max(1, maxX - minX + 1);
+    const visibleH = Math.max(1, maxY - minY + 1);
+    const bandStart = Math.max(minY, maxY - Math.max(2, Math.round(visibleH * .14)));
+    const xWeights = new Array(cw).fill(0);
+    const rowCenters = [];
+    let supportPixels = 0;
+    let supportMinX = cw;
+    let supportMaxX = -1;
+    let supportRows = 0;
+
+    for (let y = bandStart; y <= maxY; y++) {
+      const depthWeight = 1 + (y - bandStart) / Math.max(1, maxY - bandStart);
+      let rowMin = cw;
+      let rowMax = -1;
+      let rowCount = 0;
+      for (let x = minX; x <= maxX; x++) {
+        if (data[(y * cw + x) * 4 + 3] > 18) {
+          xWeights[x] += depthWeight;
+          supportPixels++;
+          rowCount++;
+          if (x < rowMin) rowMin = x;
+          if (x > rowMax) rowMax = x;
+          if (x < supportMinX) supportMinX = x;
+          if (x > supportMaxX) supportMaxX = x;
+        }
+      }
+      if (rowCount) {
+        supportRows++;
+        rowCenters.push({
+          x: (rowMin + rowMax) / 2,
+          weight: Math.max(1, rowCount) * depthWeight
+        });
+      }
+    }
+
+    const totalWeight = xWeights.reduce((a, b) => a + b, 0);
+    let pixelMedianX = (minX + maxX) / 2;
+    if (totalWeight > 0 && supportPixels >= 4) {
+      let acc = 0;
+      const target = totalWeight / 2;
+      for (let x = minX; x <= maxX; x++) {
+        acc += xWeights[x];
+        if (acc >= target) {
+          pixelMedianX = x;
+          break;
+        }
+      }
+    }
+
+    let rowMedianX = pixelMedianX;
+    if (rowCenters.length) {
+      const sorted = rowCenters.slice().sort((a, b) => a.x - b.x);
+      const total = sorted.reduce((sum, item) => sum + item.weight, 0);
+      let acc = 0;
+      for (const item of sorted) {
+        acc += item.weight;
+        if (acc >= total / 2) {
+          rowMedianX = item.x;
+          break;
+        }
+      }
+    }
+
+    const boxCenterX = (minX + maxX) / 2;
+    const supportWidth = supportMaxX >= supportMinX ? supportMaxX - supportMinX + 1 : 0;
+    const supportRatio = supportWidth / visibleW;
+    let contactX;
+    if (supportRatio >= .55) {
+      contactX = rowMedianX * .72 + boxCenterX * .28;
+    } else if (supportRatio >= .24) {
+      contactX = pixelMedianX * .48 + rowMedianX * .30 + boxCenterX * .22;
+    } else {
+      contactX = pixelMedianX * .48 + boxCenterX * .52;
+    }
+
+    const reliable = supportRows >= 2 && supportPixels >= Math.max(4, Math.round(visibleW * .09));
+    const inv = 1 / sampleScale;
+    return {
+      minX: minX * inv, minY: minY * inv,
+      maxX: maxX * inv, maxY: maxY * inv,
+      w, h,
+      contactX: contactX * inv,
+      contactY: maxY * inv,
+      contactSupportRatio: supportRatio,
+      contactReliable: reliable
+    };
+  }
+
   async function measureVisiblePixels(meta) {
     visibleMetrics = null;
+    terrainContact = null;
     spriteAlign.style.setProperty("--sprite-shift-x", "0px");
     spriteAlign.style.setProperty("--sprite-shift-y", "0px");
     try {
-      const w = meta.width || pokemon.naturalWidth;
-      const h = meta.height || pokemon.naturalHeight;
-      if (!w || !h) return;
-      const maxSample = 256;
-      const sampleScale = Math.min(1, maxSample / Math.max(w, h));
-      const cw = Math.max(1, Math.round(w * sampleScale));
-      const ch = Math.max(1, Math.round(h * sampleScale));
-      const canvas = document.createElement("canvas");
-      canvas.width = cw; canvas.height = ch;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx.clearRect(0,0,cw,ch);
-      ctx.drawImage(pokemon, 0, 0, cw, ch);
-      const data = ctx.getImageData(0,0,cw,ch).data;
-      let minX=cw, minY=ch, maxX=-1, maxY=-1;
-      for (let y=0; y<ch; y++) {
-        for (let x=0; x<cw; x++) {
-          if (data[(y*cw+x)*4+3] > 18) {
-            if (x<minX) minX=x; if (x>maxX) maxX=x;
-            if (y<minY) minY=y; if (y>maxY) maxY=y;
-          }
-        }
-      }
-      if (maxX < 0) return;
-      minX /= sampleScale; maxX /= sampleScale; minY /= sampleScale; maxY /= sampleScale;
-      spriteAlign.style.setProperty("--sprite-shift-x", "0px");
-      spriteAlign.style.setProperty("--sprite-shift-y", "0px");
+      const scan = scanSpriteFrame(meta);
+      if (!scan) return;
+      const { minX, minY, maxX, maxY, w, h, contactX, contactY, contactSupportRatio, contactReliable } = scan;
       visibleMetrics = { minX, minY, maxX, maxY, w, h };
-      requestAnimationFrame(updateEmoteAnchor);
+      terrainContact = { x: contactX, y: contactY, supportRatio: contactSupportRatio, reliable: contactReliable };
+      requestAnimationFrame(() => {
+        updateEmoteAnchor();
+        updateTerrainAnchor();
+      });
+      stabilizeTerrainContact(meta);
     } catch {
       visibleMetrics = null;
+      terrainContact = null;
+    }
+  }
+
+  function median(values) {
+    if (!values.length) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function stabilizeTerrainContact(meta) {
+    if (visitor.dataset.terrainEnabled !== "1") return;
+    const generation = ++terrainSampleGeneration;
+    const samples = [];
+    const delays = meta.kind === "animated" ? [0, 220, 480, 820, 1220, 1680] : [0];
+
+    for (const delay of delays) {
+      setTimeout(() => {
+        if (generation !== terrainSampleGeneration || currentMeta !== meta) return;
+        try {
+          const scan = scanSpriteFrame(meta);
+          if (!scan || !scan.contactReliable) return;
+          samples.push({ x: scan.contactX, y: scan.contactY, supportRatio: scan.contactSupportRatio || 0 });
+          if (samples.length >= 2 || delays.length === 1) {
+            const mx = median(samples.map(s => s.x));
+            const my = median(samples.map(s => s.y));
+            const ms = median(samples.map(s => s.supportRatio));
+            if (mx != null && my != null) {
+              terrainContact = { x: mx, y: my, supportRatio: ms || 0, reliable: true };
+              updateTerrainAnchor();
+            }
+          }
+        } catch {}
+      }, delay);
     }
   }
 
@@ -886,13 +1246,60 @@
     const box = getVisibleBox();
     if (!box) return;
     const pad = Math.max(2, Math.min(7, box.width * .035));
+    // Keep reactions on the Pokemon's right side. In very narrow frames,
+    // clamp to the scene edge rather than flipping the reaction to the left.
     let left = box.right + pad;
-    if (left > box.sceneW - 34) left = box.left - 24;
     let top = box.top + Math.max(2, box.height * .055);
     left = Math.max(10, Math.min(box.sceneW - 38, left));
     top = Math.max(8, Math.min(box.sceneH - 38, top));
     visitor.style.setProperty("--emote-left", `${left.toFixed(1)}px`);
     visitor.style.setProperty("--emote-top", `${top.toFixed(1)}px`);
+  }
+
+  function updateTerrainAnchor() {
+    if (visitor.dataset.terrainEnabled !== "1") return;
+    const box = getVisibleBox();
+    if (!box) return;
+
+    const vr = visitor.getBoundingClientRect();
+    const ir = pokemon.getBoundingClientRect();
+    const metrics = visibleMetrics;
+    let centerX = (box.left + box.right) / 2;
+    let contactY = box.bottom;
+
+    if (metrics && terrainContact?.reliable) {
+      const scale = Math.min(ir.width / Math.max(1, metrics.w), ir.height / Math.max(1, metrics.h));
+      const fitW = metrics.w * scale;
+      const fitH = metrics.h * scale;
+      const originX = ir.left + (ir.width - fitW) / 2;
+      const originY = ir.top + (ir.height - fitH) / 2;
+      centerX = originX + terrainContact.x * scale - vr.left;
+      contactY = originY + terrainContact.y * scale - vr.top;
+    }
+
+    // Blend contact estimates back toward the visible body center. Broad bases
+    // should be almost centered; narrow/single-contact poses may shift a little.
+    const boxCenter = (box.left + box.right) / 2;
+    const supportRatio = terrainContact?.supportRatio || 0;
+    const contactInfluence = supportRatio >= .55 ? .38 : supportRatio >= .24 ? .50 : .34;
+    centerX = boxCenter + (centerX - boxCenter) * contactInfluence;
+    const maxShift = Math.max(6, box.width * (supportRatio >= .55 ? .10 : .13));
+    centerX = Math.max(boxCenter - maxShift, Math.min(boxCenter + maxShift, centerX));
+
+    // Size from both width and height so tall/narrow Pokemon still receive a
+    // generous battle patch. Wide Pokemon remain capped by the available frame.
+    const maxTerrainWidth = Math.max(132, Math.min(430, box.sceneW - 20));
+    const targetWidth = Math.max(box.width + 52, box.width * 2.02, box.height * .90);
+    const width = Math.max(132, Math.min(maxTerrainWidth, targetWidth));
+    const height = Math.max(34, Math.min(82, Math.max(box.height * .23, width * .18)));
+    // The visual center of the ellipse sits a little below the contact line so
+    // the Pokemon appears planted into the patch instead of standing in front.
+    const centerY = contactY + height * .18;
+
+    visitor.style.setProperty("--terrain-left", `${centerX.toFixed(1)}px`);
+    visitor.style.setProperty("--terrain-top", `${centerY.toFixed(1)}px`);
+    visitor.style.setProperty("--terrain-width", `${width.toFixed(1)}px`);
+    visitor.style.setProperty("--terrain-height", `${height.toFixed(1)}px`);
   }
 
   function updateShinyMarker() {
@@ -925,9 +1332,16 @@
 
     currentHourKey = next.key;
     current = next;
+    terrainSampleGeneration++;
+    terrainContact = null;
     currentTypes = [];
-    getPokemonTypes(next.id).then(types => {
-      if (current?.id === next.id) currentTypes = types;
+    currentHabitat = null;
+    visitor.dataset.terrainReady = "0";
+    const terrainDataPromise = Promise.all([getPokemonTypes(next.id), getPokemonHabitat(next.id)]).then(([types, habitat]) => {
+      if (current?.id !== next.id) return;
+      currentTypes = types;
+      currentHabitat = habitat;
+      applyTerrainChoice(chooseTerrain(types, habitat, next.id));
     });
     visitor.dataset.temperament = temperamentFor(next.id);
     shinyMarker.hidden = true;
@@ -967,6 +1381,8 @@
     await pokemon.decode().catch(() => {});
     await measureVisiblePixels(meta);
     updateShinyMarker();
+    updateTerrainAnchor();
+    terrainDataPromise.catch(() => {});
     loading.hidden = true;
     if (!skipEnter) await enter();
     if (!demoMode) scheduleAutonomousMoment();
@@ -1351,6 +1767,7 @@
       measureVisiblePixels(currentMeta).then(() => {
         updateEmoteAnchor();
         updateShinyMarker();
+        updateTerrainAnchor();
       });
     }
   });
