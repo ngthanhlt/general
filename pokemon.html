@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>Pokemon Visitor</title>
+<style>
+  :root {
+    --scene-size: min(92vmin, 390px);
+    --sprite-size: min(54vmin, 212px);
+    --sky-1: rgba(169, 205, 255, .19);
+    --sky-2: rgba(220, 193, 255, .15);
+    --ground-1: rgba(128, 170, 122, .18);
+    --ground-2: rgba(118, 130, 184, .08);
+    --aura: rgba(178, 202, 255, .19);
+    --shadow: rgba(38, 43, 56, .22);
+    --particle: rgba(255,255,255,.68);
+    --particle-opacity: .26;
+    --type-1: rgba(160, 178, 210, .22);
+    --type-2: rgba(160, 178, 210, .10);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 100%;
+    min-height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+  }
+
+  body {
+    display: grid;
+    place-items: center;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .visitor {
+    position: relative;
+    width: var(--scene-size);
+    aspect-ratio: 1 / 1;
+    overflow: visible;
+    isolation: isolate;
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .atmosphere,
+  .aura,
+  .particles {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .atmosphere {
+    inset: -1%;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse at 45% 40%, var(--sky-1) 0%, color-mix(in srgb, var(--sky-1) 60%, transparent) 31%, transparent 72%),
+      radial-gradient(ellipse at 61% 61%, var(--sky-2) 0%, color-mix(in srgb, var(--sky-2) 48%, transparent) 30%, transparent 70%);
+    filter: blur(15px);
+    opacity: .82;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+    transition: background 1800ms ease, opacity 1200ms ease;
+    animation: atmosphereBreath 12.6s cubic-bezier(.37,0,.63,1) infinite;
+  }
+
+  @keyframes atmosphereBreath {
+    0%,100% { transform: scale(.958); opacity: .68; }
+    50% { transform: scale(1.032); opacity: .90; }
+  }
+
+  .aura {
+    left: 17%;
+    right: 17%;
+    top: 22%;
+    bottom: 18%;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--aura) 0%, color-mix(in srgb, var(--aura) 48%, transparent) 36%, transparent 75%);
+    filter: blur(11px);
+    opacity: .58;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+    animation: auraBreath 13.6s cubic-bezier(.37,0,.63,1) infinite;
+  }
+
+  @keyframes auraBreath {
+    0%,100% { transform: scale(.982); opacity: .45; }
+    50% { transform: scale(1.020); opacity: .66; }
+  }
+
+
+  .particles { inset: 8%; overflow: hidden; border-radius: 50%; }
+
+  .particle {
+    position: absolute;
+    width: var(--size, 3px);
+    height: var(--size, 3px);
+    border-radius: 999px;
+    background: var(--particle);
+    box-shadow: 0 0 7px color-mix(in srgb, var(--particle) 58%, transparent);
+    opacity: 0;
+    animation: drift var(--duration, 15s) cubic-bezier(.37,0,.63,1) var(--delay, 0s) infinite;
+  }
+
+  @keyframes drift {
+    0%,100% { transform: translate3d(0, 8px, 0) scale(.75); opacity: 0; }
+    23% { opacity: calc(var(--particle-opacity) * .72); }
+    57% { transform: translate3d(var(--dx, 5px), -10px, 0) scale(.96); opacity: var(--particle-opacity); }
+    84% { opacity: .05; }
+  }
+
+  .stage {
+    appearance: none;
+    -webkit-appearance: none;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(58%, 212px);
+    height: min(58%, 212px);
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    z-index: 3;
+    transition: transform 420ms cubic-bezier(.2,.8,.2,1);
+  }
+
+  .arrival,
+  .float,
+  .attention,
+  .reaction {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    transform-origin: 50% 78%;
+    will-change: transform, opacity;
+  }
+
+  .float {
+    animation: ambientFloat 17.5s cubic-bezier(.45,.05,.55,.95) infinite;
+  }
+
+  @keyframes ambientFloat {
+    0%,100% { transform: translate3d(0, 2px, 0) scale(1); }
+    28% { transform: translate3d(-.7px, -1.5px, 0) scale(1.002); }
+    55% { transform: translate3d(.8px, -4px, 0) scale(1.004); }
+    78% { transform: translate3d(1px, -1.5px, 0) scale(1.002); }
+  }
+
+  .attention {
+    transform: translate3d(var(--look-x, 0px), var(--look-y, 0px), 0);
+    transition: transform 1400ms cubic-bezier(.2,.8,.2,1), filter 900ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage:hover .attention { filter: brightness(1.025); }
+  }
+
+  .sprite-align {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    transform: translate3d(var(--sprite-shift-x, 0px), var(--sprite-shift-y, 0px), 0);
+    transition: transform 1100ms cubic-bezier(.2,.8,.2,1);
+    will-change: transform;
+  }
+
+  .pokemon {
+    display: block;
+    width: var(--sprite-size);
+    height: var(--sprite-size);
+    object-fit: contain;
+    object-position: center center;
+    pointer-events: none;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 9px 7px rgba(27, 33, 45, .16));
+    transform-origin: 50% 80%;
+  }
+
+  .pokemon.pixel-art {
+    /* Animated sprites are usually rendered smaller than their source scale.
+       Let the browser interpolate them so they read more softly in Notion. */
+    image-rendering: auto;
+    filter:
+      drop-shadow(0 10px 8px rgba(27, 33, 45, .18))
+      saturate(1.10) contrast(1.035);
+  }
+
+  .pokemon.static-art {
+    image-rendering: auto;
+    animation: staticAlive 14.5s cubic-bezier(.4,0,.2,1) infinite;
+  }
+
+  @keyframes staticAlive {
+    0%,100% { transform: translate3d(0,1px,0) rotate(0deg) scale(1); }
+    24% { transform: translate3d(-1px,-1px,0) rotate(-.35deg) scaleX(1.006) scaleY(.997); }
+    52% { transform: translate3d(1px,-4px,0) rotate(.45deg) scaleX(1.012) scaleY(.992); }
+    76% { transform: translate3d(.4px,-1.5px,0) rotate(.15deg) scaleX(.999) scaleY(1.004); }
+  }
+
+  .visitor[data-temperament="lively"] .pokemon.static-art { animation-duration: 12.8s; }
+  .visitor[data-temperament="sleepy"] .pokemon.static-art { animation-duration: 17.2s; }
+  .visitor[data-temperament="shy"] .pokemon.static-art { animation-duration: 15.6s; }
+
+
+  .emote {
+    position: absolute;
+    left: var(--emote-left, 60%);
+    top: var(--emote-top, 28%);
+    min-width: 30px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    color: #45495f;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: clamp(25px, 6.8vmin, 34px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -.06em;
+    text-shadow: 1px 1px 0 rgba(255,255,255,.70);
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(.90);
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .emote.heart { color: #c45f7d; }
+  .emote.face {
+    min-width: 42px;
+    font-size: clamp(18px, 5.2vmin, 27px);
+    font-weight: 800;
+    letter-spacing: -.09em;
+  }
+  .emote.music { color: #555b79; }
+  .emote.world { color: #5b6177; }
+  .emote.show { opacity: 1; }
+
+  .sparkle {
+    position: absolute;
+    width: var(--star-size, 11px);
+    height: var(--star-size, 11px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+    filter:
+      drop-shadow(2px 2px 0 rgba(255,255,255,.52))
+      drop-shadow(0 0 4px rgba(255,229,138,.20));
+  }
+
+  .sparkle::before,
+  .sparkle::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: #ffe58a;
+    transform: translate(-50%,-50%);
+  }
+
+  .sparkle::before { width: 24%; height: 100%; }
+  .sparkle::after { width: 100%; height: 24%; }
+
+  .sparkle.pop { animation: sparklePop 2150ms cubic-bezier(.18,.76,.2,1) forwards; }
+
+  @keyframes sparklePop {
+    0% { opacity: 0; transform: translate3d(0,5px,0) scale(.42); }
+    15% { opacity: .96; transform: translate3d(0,0,0) scale(1.13); }
+    52% { opacity: .82; transform: translate3d(calc(var(--sx, 10px) * .45), calc(var(--sy, -23px) * .50), 0) scale(1.04); }
+    84% { opacity: .50; }
+    100% { opacity: 0; transform: translate3d(var(--sx, 10px), var(--sy, -23px), 0) scale(.76); }
+  }
+
+  .loading {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin: -2.5px;
+    border-radius: 50%;
+    background: rgba(100, 111, 140, .30);
+    animation: loadingPulse 1.4s ease-in-out infinite;
+    z-index: 4;
+  }
+
+  @keyframes loadingPulse {
+    0%,100% { opacity: .14; transform: scale(.78); }
+    50% { opacity: .50; transform: scale(1.16); }
+  }
+
+  .stage:focus-visible {
+    outline: 2px solid rgba(113, 133, 170, .34);
+    outline-offset: 6px;
+    border-radius: 50%;
+  }
+
+  @media (max-width: 340px), (max-height: 340px) {
+    :root { --scene-size: min(96vmin, 320px); --sprite-size: min(52vmin, 166px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .atmosphere, .aura, .particle, .float, .pokemon.static-art, .loading, .emote.show, .sparkle.pop { animation: none !important; }
+    .attention { transition-duration: 1ms; }
+  }
+</style>
+</head>
+<body>
+<main class="visitor" id="visitor" aria-label="Hourly Pokemon visitor">
+  <div class="atmosphere" aria-hidden="true"></div>
+  <div class="aura" aria-hidden="true"></div>
+  <div class="particles" id="particles" aria-hidden="true"></div>
+
+  <button class="stage" id="stage" type="button" aria-label="Interact with the visiting Pokemon">
+    <span class="arrival" id="arrival">
+      <span class="float" id="float">
+        <span class="attention" id="attention">
+          <span class="reaction" id="reaction">
+            <span class="sprite-align" id="spriteAlign">
+              <img class="pokemon" id="pokemon" alt="Visiting Pokemon" draggable="false" crossorigin="anonymous" />
+            </span>
+          </span>
+        </span>
+      </span>
+    </span>
+  </button>
+
+  <span class="emote" id="emote" aria-hidden="true"></span>
+  <span class="loading" id="loading" aria-hidden="true"></span>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const visitor = document.getElementById("visitor");
+  const stage = document.getElementById("stage");
+  const arrival = document.getElementById("arrival");
+  const attention = document.getElementById("attention");
+  const reaction = document.getElementById("reaction");
+  const spriteAlign = document.getElementById("spriteAlign");
+  const pokemon = document.getElementById("pokemon");
+  const particles = document.getElementById("particles");
+  const emote = document.getElementById("emote");
+  const loading = document.getElementById("loading");
+
+  const params = new URLSearchParams(location.search);
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  let species = null;
+  let current = null;
+  let currentHourKey = "";
+  let hourTimer = null;
+  let autonomousTimer = null;
+  let reacting = false;
+  let hoverEmoted = false;
+  let currentMeta = null;
+  let visibleMetrics = null;
+  let currentSpriteObjectURL = null;
+  let currentTypes = [];
+  const typeCache = new Map();
+  const spriteSlowParam = params.get("spriteSlow");
+  const requestedSpriteSlow = spriteSlowParam === null || spriteSlowParam.trim() === ""
+    ? null
+    : Number(spriteSlowParam);
+  const hasRequestedSpriteSlow = Number.isFinite(requestedSpriteSlow);
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function localHourKey(d = new Date()) {
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0"),
+      String(d.getHours()).padStart(2, "0")
+    ].join("-");
+  }
+
+  function activeHour() {
+    const forced = Number(params.get("hour"));
+    return Number.isFinite(forced) && forced >= 0 && forced <= 23 ? forced : new Date().getHours();
+  }
+
+  const scenes = {
+    dawn: {
+      "--sky-1": "rgba(255, 156, 146, .30)", "--sky-2": "rgba(167, 139, 229, .24)",
+      "--ground-1": "rgba(126, 164, 119, .10)", "--ground-2": "rgba(188, 145, 177, .06)",
+      "--aura": "rgba(255, 183, 161, .23)", "--particle": "rgba(255, 226, 190, .70)",
+      "--particle-opacity": ".20"
+    },
+    morning: {
+      "--sky-1": "rgba(105, 194, 255, .28)", "--sky-2": "rgba(255, 210, 103, .22)",
+      "--ground-1": "rgba(111, 169, 107, .10)", "--ground-2": "rgba(157, 187, 116, .05)",
+      "--aura": "rgba(143, 214, 255, .22)", "--particle": "rgba(255, 241, 176, .68)",
+      "--particle-opacity": ".17"
+    },
+    noon: {
+      "--sky-1": "rgba(86, 198, 255, .26)", "--sky-2": "rgba(150, 234, 198, .20)",
+      "--ground-1": "rgba(105, 169, 118, .09)", "--ground-2": "rgba(147, 194, 151, .05)",
+      "--aura": "rgba(128, 214, 255, .21)", "--particle": "rgba(255,255,255,.76)",
+      "--particle-opacity": ".14"
+    },
+    afternoon: {
+      "--sky-1": "rgba(255, 160, 71, .29)", "--sky-2": "rgba(137, 181, 229, .21)",
+      "--ground-1": "rgba(137, 164, 102, .09)", "--ground-2": "rgba(204, 156, 101, .05)",
+      "--aura": "rgba(255, 176, 109, .23)", "--particle": "rgba(255, 220, 151, .70)",
+      "--particle-opacity": ".19"
+    },
+    evening: {
+      "--sky-1": "rgba(226, 88, 128, .32)", "--sky-2": "rgba(96, 76, 191, .27)",
+      "--ground-1": "rgba(93, 128, 100, .08)", "--ground-2": "rgba(150, 108, 159, .06)",
+      "--aura": "rgba(195, 108, 216, .25)", "--particle": "rgba(255, 204, 105, .76)",
+      "--particle-opacity": ".24"
+    },
+    night: {
+      "--sky-1": "rgba(43, 67, 161, .30)", "--sky-2": "rgba(86, 51, 171, .26)",
+      "--ground-1": "rgba(67, 98, 87, .07)", "--ground-2": "rgba(90, 78, 136, .06)",
+      "--aura": "rgba(82, 109, 211, .25)", "--particle": "rgba(204, 220, 255, .78)",
+      "--particle-opacity": ".27"
+    }
+  };
+  function phaseForHour(h) {
+    if (h >= 5 && h < 8) return "dawn";
+    if (h >= 8 && h < 11) return "morning";
+    if (h >= 11 && h < 14) return "noon";
+    if (h >= 14 && h < 17) return "afternoon";
+    if (h >= 17 && h < 20) return "evening";
+    return "night";
+  }
+
+  function applyEnvironment() {
+    const phase = phaseForHour(activeHour());
+    visitor.dataset.phase = phase;
+    for (const [key, value] of Object.entries(scenes[phase])) visitor.style.setProperty(key, value);
+  }
+
+  function buildParticles() {
+    particles.replaceChildren();
+    for (let i = 0; i < 6; i++) {
+      const dot = document.createElement("span");
+      dot.className = "particle";
+      dot.style.left = `${17 + ((i * 23) % 67)}%`;
+      dot.style.top = `${19 + ((i * 31) % 62)}%`;
+      dot.style.setProperty("--size", `${2 + (i % 3)}px`);
+      dot.style.setProperty("--duration", `${14 + (i % 4) * 2.2}s`);
+      dot.style.setProperty("--delay", `${-(i * 2.1)}s`);
+      dot.style.setProperty("--dx", `${-9 + ((i * 7) % 19)}px`);
+      particles.appendChild(dot);
+    }
+  }
+
+  async function getSpecies() {
+    if (species) return species;
+    try {
+      const res = await fetch("https://pokeapi.co/api/v2/pokemon-species?limit=2000", { cache: "force-cache" });
+      if (!res.ok) throw new Error("species fetch failed");
+      const json = await res.json();
+      species = json.results.map(item => {
+        const m = item.url.match(/pokemon-species\/(\d+)\/?$/);
+        return m ? { id: Number(m[1]), name: item.name } : null;
+      }).filter(Boolean);
+    } catch {
+      species = Array.from({ length: 1025 }, (_, i) => ({ id: i + 1, name: `pokemon-${i + 1}` }));
+    }
+    return species;
+  }
+
+  async function getPokemonTypes(id) {
+    if (typeCache.has(id)) return typeCache.get(id);
+    try {
+      const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`, { cache: "force-cache" });
+      if (!res.ok) throw new Error("type fetch failed");
+      const json = await res.json();
+      const types = (json.types || [])
+        .slice()
+        .sort((a,b) => (a.slot || 0) - (b.slot || 0))
+        .map(item => item?.type?.name)
+        .filter(Boolean);
+      typeCache.set(id, types);
+      return types;
+    } catch {
+      typeCache.set(id, []);
+      return [];
+    }
+  }
+
+  function spriteCandidates(id, shiny) {
+    const root = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
+    const home = shiny ? `${root}/other/home/shiny/${id}.png` : `${root}/other/home/${id}.png`;
+    const artwork = shiny ? `${root}/other/official-artwork/shiny/${id}.png` : `${root}/other/official-artwork/${id}.png`;
+    const dream = `${root}/other/dream-world/${id}.svg`;
+    const showdown = shiny ? `${root}/other/showdown/shiny/${id}.gif` : `${root}/other/showdown/${id}.gif`;
+    const bw = shiny ? `${root}/versions/generation-v/black-white/animated/shiny/${id}.gif` : `${root}/versions/generation-v/black-white/animated/${id}.gif`;
+    const regularHome = `${root}/other/home/${id}.png`;
+    const regularArtwork = `${root}/other/official-artwork/${id}.png`;
+
+    const preferred = [
+      { url: showdown, kind: "animated", source: "showdown" },
+      { url: bw, kind: "animated", source: "bw" },
+      { url: home, kind: "static", source: "home" },
+      { url: artwork, kind: "static", source: "artwork" },
+      { url: dream, kind: "static", source: "dream" }
+    ];
+
+    if (shiny) {
+      preferred.push(
+        { url: regularHome, kind: "static", source: "home" },
+        { url: regularArtwork, kind: "static", source: "artwork" }
+      );
+    }
+    return preferred;
+  }
+
+  function adaptiveSpriteSlowFactor(delays) {
+    if (hasRequestedSpriteSlow) return Math.max(1, Math.min(2.2, requestedSpriteSlow));
+    const usable = delays.filter(d => d >= 2 && d <= 100).sort((a,b) => a-b);
+    if (!usable.length) return 1.24;
+
+    const mid = usable.length >> 1;
+    const median = usable.length % 2 ? usable[mid] : (usable[mid - 1] + usable[mid]) / 2;
+    const p75 = usable[Math.min(usable.length - 1, Math.floor((usable.length - 1) * .75))];
+    const loopCs = usable.reduce((sum, d) => sum + d, 0);
+
+    // Keep hectic battle loops calmer without making naturally relaxed sprites sluggish.
+    let factor;
+    if (median <= 3.5) factor = 1.62;
+    else if (median <= 5) factor = 1.48;
+    else if (median <= 6.5) factor = 1.34;
+    else if (median <= 8.5) factor = 1.22;
+    else if (median <= 10.5) factor = 1.14;
+    else if (median <= 12.5) factor = 1.08;
+    else factor = 1.02;
+
+    // Whole-loop cadence matters too: long loops should stay close to native speed.
+    if (loopCs >= 220) factor = Math.min(factor, 1.10);
+    else if (loopCs >= 170) factor = Math.min(factor, 1.18);
+    else if (loopCs >= 135) factor = Math.min(factor, 1.28);
+
+    // Native holds are another signal not to amplify pauses.
+    if (p75 >= 22) factor = Math.min(factor, 1.12);
+    else if (p75 >= 16) factor = Math.min(factor, 1.24);
+
+    const temperament = visitor.dataset.temperament || "calm";
+    const temperamentNudge = { lively: -.035, curious: -.015, calm: 0, shy: .018, sleepy: .025 }[temperament] || 0;
+    const seed = hashString(`sprite-speed:${currentHourKey}:${current?.id || 0}:${temperament}`);
+    const jitter = ((seed % 1001) / 1000 - .5) * .07; // ±0.035, deterministic for the hour.
+    return Math.max(1.0, Math.min(1.68, factor + temperamentNudge + jitter));
+  }
+
+  async function slowedGifObjectURL(url) {
+    if (!/\.gif(?:$|[?#])/i.test(url)) return null;
+    try {
+      const res = await fetch(url, { cache: "force-cache", mode: "cors" });
+      if (!res.ok) throw new Error("GIF fetch failed");
+      const buffer = await res.arrayBuffer();
+      const bytes = new Uint8Array(buffer.slice(0));
+      const frames = [];
+      for (let i = 0; i < bytes.length - 7; i++) {
+        if (bytes[i] === 0x21 && bytes[i + 1] === 0xF9 && bytes[i + 2] === 0x04) {
+          const delay = bytes[i + 4] | (bytes[i + 5] << 8);
+          frames.push({ index: i, delay: delay > 0 ? delay : 4 });
+          i += 7;
+        }
+      }
+      if (!frames.length) return null;
+      const factor = adaptiveSpriteSlowFactor(frames.map(frame => frame.delay));
+      if (factor <= 1.01) return null;
+      for (const frame of frames) {
+        const scaled = Math.round(frame.delay * factor);
+        const slowedDelay = frame.delay >= 20
+          ? Math.min(frame.delay + 4, scaled)
+          : Math.max(3, scaled);
+        bytes[frame.index + 4] = slowedDelay & 0xFF;
+        bytes[frame.index + 5] = (slowedDelay >> 8) & 0xFF;
+      }
+      visitor.dataset.spriteSlow = factor.toFixed(2);
+      return URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
+    } catch {
+      return null;
+    }
+  }
+
+  function firstWorkingImage(candidates) {
+    return new Promise((resolve, reject) => {
+      let i = 0;
+      const tryNext = () => {
+        if (i >= candidates.length) return reject(new Error("No sprite available"));
+        const candidate = candidates[i++];
+        const probe = new Image();
+        probe.crossOrigin = "anonymous";
+        probe.onload = () => resolve({ ...candidate, width: probe.naturalWidth, height: probe.naturalHeight });
+        probe.onerror = tryNext;
+        probe.src = candidate.url;
+      };
+      tryNext();
+    });
+  }
+
+  function chooseHourlyVisitor(list) {
+    const key = localHourKey();
+    const forcedId = Number(params.get("pokemon"));
+    const picked = Number.isFinite(forcedId) && forcedId > 0
+      ? (list.find(x => x.id === forcedId) || { id: forcedId, name: `pokemon-${forcedId}` })
+      : list[hashString(`visitor:v13:${key}`) % list.length];
+    const shinyParam = params.get("shiny");
+    const shiny = shinyParam === "1" || (shinyParam !== "0" && hashString(`shiny:v13:${key}:${picked.id}`) % 40 === 0);
+    return { ...picked, shiny, key };
+  }
+
+  function animate(el, frames, options) {
+    if (reducedMotion.matches || !el.animate) return Promise.resolve();
+    const a = el.animate(frames, options);
+    return a.finished.catch(() => {});
+  }
+
+  async function enter() {
+    if (reducedMotion.matches) return;
+    const side = hashString(`${currentHourKey}:side`) % 2 ? 1 : -1;
+    await animate(arrival, [
+      { opacity: 0, transform: `translate3d(${side * 24}px, 6px, 0) scale(.965)` },
+      { opacity: .86, transform: `translate3d(${-side * 1.5}px, -1px, 0) scale(1.004)`, offset: .76 },
+      { opacity: 1, transform: "translate3d(0,0,0) scale(1)" }
+    ], { duration: 1650, easing: "cubic-bezier(.37,0,.63,1)", fill: "forwards" });
+  }
+
+  async function leave() {
+    if (!current || reducedMotion.matches) return;
+    const side = hashString(`${currentHourKey}:leave`) % 2 ? 1 : -1;
+    await animate(arrival, [
+      { opacity: 1, transform: "translate3d(0,0,0) scale(1)" },
+      { opacity: .84, transform: `translate3d(${side * 3}px,-1px,0) scale(.997)`, offset: .42 },
+      { opacity: 0, transform: `translate3d(${side * 26}px,5px,0) scale(.965)` }
+    ], { duration: 1450, easing: "cubic-bezier(.37,0,.63,1)", fill: "forwards" });
+  }
+
+  function tuneSprite(meta) {
+    pokemon.classList.toggle("pixel-art", meta.kind === "animated");
+    pokemon.classList.toggle("static-art", meta.kind === "static");
+    const ratio = meta.width / Math.max(1, meta.height);
+    if (meta.kind === "animated") {
+      if (ratio > 1.45) visitor.style.setProperty("--sprite-size", "min(60vmin, 232px)");
+      else if (ratio < .68) visitor.style.setProperty("--sprite-size", "min(53vmin, 204px)");
+      else visitor.style.setProperty("--sprite-size", "min(58vmin, 224px)");
+    } else {
+      if (ratio > 1.45) visitor.style.setProperty("--sprite-size", "min(55vmin, 214px)");
+      else if (ratio < .68) visitor.style.setProperty("--sprite-size", "min(48vmin, 188px)");
+      else visitor.style.setProperty("--sprite-size", "min(52vmin, 204px)");
+    }
+  }
+
+  async function measureVisiblePixels(meta) {
+    visibleMetrics = null;
+    spriteAlign.style.setProperty("--sprite-shift-x", "0px");
+    spriteAlign.style.setProperty("--sprite-shift-y", "0px");
+    try {
+      const w = meta.width || pokemon.naturalWidth;
+      const h = meta.height || pokemon.naturalHeight;
+      if (!w || !h) return;
+      const maxSample = 256;
+      const sampleScale = Math.min(1, maxSample / Math.max(w, h));
+      const cw = Math.max(1, Math.round(w * sampleScale));
+      const ch = Math.max(1, Math.round(h * sampleScale));
+      const canvas = document.createElement("canvas");
+      canvas.width = cw; canvas.height = ch;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.clearRect(0,0,cw,ch);
+      ctx.drawImage(pokemon, 0, 0, cw, ch);
+      const data = ctx.getImageData(0,0,cw,ch).data;
+      let minX=cw, minY=ch, maxX=-1, maxY=-1;
+      for (let y=0; y<ch; y++) {
+        for (let x=0; x<cw; x++) {
+          if (data[(y*cw+x)*4+3] > 18) {
+            if (x<minX) minX=x; if (x>maxX) maxX=x;
+            if (y<minY) minY=y; if (y>maxY) maxY=y;
+          }
+        }
+      }
+      if (maxX < 0) return;
+      minX /= sampleScale; maxX /= sampleScale; minY /= sampleScale; maxY /= sampleScale;
+      spriteAlign.style.setProperty("--sprite-shift-x", "0px");
+      spriteAlign.style.setProperty("--sprite-shift-y", "0px");
+      visibleMetrics = { minX, minY, maxX, maxY, w, h };
+      requestAnimationFrame(updateEmoteAnchor);
+    } catch {
+      visibleMetrics = null;
+    }
+  }
+
+  function getVisibleBox() {
+    if (!visibleMetrics) return null;
+    const vr = visitor.getBoundingClientRect();
+    const ir = pokemon.getBoundingClientRect();
+    const {minX,minY,maxX,maxY,w,h} = visibleMetrics;
+    const scale = Math.min(ir.width / Math.max(1,w), ir.height / Math.max(1,h));
+    const fitW = w * scale, fitH = h * scale;
+    const originX = ir.left + (ir.width - fitW)/2;
+    const originY = ir.top + (ir.height - fitH)/2;
+    const left = originX + minX*scale - vr.left;
+    const right = originX + maxX*scale - vr.left;
+    const top = originY + minY*scale - vr.top;
+    const bottom = originY + maxY*scale - vr.top;
+    return { left, right, top, bottom, width:right-left, height:bottom-top, sceneW:vr.width, sceneH:vr.height };
+  }
+
+  function updateEmoteAnchor() {
+    const box = getVisibleBox();
+    if (!box) return;
+    const pad = Math.max(2, Math.min(7, box.width * .035));
+    let left = box.right + pad;
+    if (left > box.sceneW - 34) left = box.left - 24;
+    let top = box.top + Math.max(2, box.height * .055);
+    left = Math.max(10, Math.min(box.sceneW - 38, left));
+    top = Math.max(8, Math.min(box.sceneH - 38, top));
+    visitor.style.setProperty("--emote-left", `${left.toFixed(1)}px`);
+    visitor.style.setProperty("--emote-top", `${top.toFixed(1)}px`);
+  }
+
+  function temperamentFor(id) {
+    return ["calm", "curious", "lively", "shy", "sleepy"][hashString(`temperament:${id}`) % 5];
+  }
+
+  async function loadVisitor({ initial = false, skipEnter = false } = {}) {
+    const list = await getSpecies();
+    const next = chooseHourlyVisitor(list);
+    if (!initial && next.key === currentHourKey) return;
+    if (!initial) await leave();
+
+    currentHourKey = next.key;
+    current = next;
+    currentTypes = [];
+    getPokemonTypes(next.id).then(types => {
+      if (current?.id === next.id) currentTypes = types;
+    });
+    visitor.dataset.temperament = temperamentFor(next.id);
+    loading.hidden = false;
+
+    let meta;
+    try {
+      meta = await firstWorkingImage(spriteCandidates(next.id, next.shiny));
+    } catch {
+      meta = { url: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png", kind: "static", source: "home", width: 512, height: 512 };
+    }
+
+    if (currentSpriteObjectURL) {
+      URL.revokeObjectURL(currentSpriteObjectURL);
+      currentSpriteObjectURL = null;
+    }
+    if (meta.kind === "animated") {
+      const slowed = await slowedGifObjectURL(meta.url);
+      if (slowed) {
+        currentSpriteObjectURL = slowed;
+        meta = { ...meta, originalUrl: meta.url, url: slowed, slowed: true };
+      }
+    }
+
+    delete visitor.dataset.spriteSlow;
+    currentMeta = meta;
+    tuneSprite(meta);
+    pokemon.crossOrigin = "anonymous";
+    pokemon.src = meta.url;
+    pokemon.alt = next.shiny ? `Shiny ${next.name}` : next.name;
+    stage.setAttribute("aria-label", `Interact with ${next.name}`);
+    await pokemon.decode().catch(() => {});
+    await measureVisiblePixels(meta);
+    loading.hidden = true;
+    if (!skipEnter) await enter();
+    if (!demoMode) scheduleAutonomousMoment();
+  }
+
+  function setLook(x, y) {
+    attention.style.setProperty("--look-x", `${x}px`);
+    attention.style.setProperty("--look-y", `${y}px`);
+  }
+
+  stage.addEventListener("pointerleave", () => {
+    setLook(0, 0);
+    hoverEmoted = false;
+  });
+
+  const FACE_SYMBOLS = new Set(["^_^", "o_o", ">_<", "-_-", "^o^", "•ᴗ•", "._.", "O_O", "u_u", "^.^", ";_;", "-ᴗ-"]);
+  const COMMON_EMOTION_SYMBOLS = ["?", "!", "!?", "?!", "♪", "♫", "♡", "☆", "^_^", "o_o", "^o^", "•ᴗ•", "._."];
+  const TEMPERAMENT_EMOTION_SYMBOLS = {
+    calm: ["♡", "♪", "^_^", "•ᴗ•", "-ᴗ-", "?", "☆", "._."],
+    curious: ["?", "??", "!?", "o_o", "O_O", "♪", "☆", "^_^"],
+    lively: ["!", "!!", "!?", "♪", "♫", "^o^", "^.^", "☆", "♡"],
+    shy: ["!?", "?!", "?", ">_<", ";_;", "♡", "♪", "^_^", "._."],
+    sleepy: ["?", "-_-", "u_u", "-ᴗ-", "♡", "♪", "☆", "._."]
+  };
+
+  function emotionPoolFor(temperament, extras = []) {
+    const preferred = TEMPERAMENT_EMOTION_SYMBOLS[temperament] || TEMPERAMENT_EMOTION_SYMBOLS.calm;
+    const combined = [...preferred, ...COMMON_EMOTION_SYMBOLS, ...extras];
+    return combined.filter((symbol, index) => combined.indexOf(symbol) === index);
+  }
+
+  const TYPE_REACTION_SYMBOLS = {
+    normal: ["☆", "♡"],
+    fire: ["✦", "♨"],
+    water: ["≈", "◌"],
+    electric: ["ϟ", "✧"],
+    grass: ["✿", "❧"],
+    ice: ["❄", "✦"],
+    fighting: ["✦", "◆"],
+    poison: ["✣", "☠"],
+    ground: ["∴", "◇"],
+    flying: ["⌁", "~"],
+    psychic: ["◉", "✧"],
+    bug: ["✣", "❋"],
+    rock: ["◆", "◇"],
+    ghost: ["☾", "✧"],
+    dragon: ["✦", "◇"],
+    dark: ["☽", "◆"],
+    steel: ["◇", "✦"],
+    fairy: ["♡", "☆"]
+  };
+
+  function typeReactionPool() {
+    const symbols = [];
+    for (const type of currentTypes) {
+      const pool = TYPE_REACTION_SYMBOLS[type] || [];
+      for (const symbol of pool) if (!symbols.includes(symbol)) symbols.push(symbol);
+    }
+    return symbols;
+  }
+
+  function chooseReactionSymbol(basePool, seed, { allowType = true } = {}) {
+    const typePool = allowType ? typeReactionPool() : [];
+    const useType = typePool.length && hashString(`type-reaction:${seed}:${current?.id || 0}`) % 5 === 0;
+    const pool = useType ? typePool : basePool;
+    return pool[hashString(`reaction-symbol:${seed}:${current?.id || 0}`) % pool.length];
+  }
+
+  stage.addEventListener("pointerenter", () => {
+    if (hoverEmoted || reducedMotion.matches || !current) return;
+    hoverEmoted = true;
+    const temperament = visitor.dataset.temperament || "calm";
+    const hoverExtras = temperament === "sleepy" ? ["u_u", "-ᴗ-"] : temperament === "curious" ? ["O_O", "??"] : [];
+    const hoverPool = emotionPoolFor(temperament, hoverExtras);
+    const hoverSeed = hashString(`hover:${current?.id || 0}:${Date.now() >> 9}`);
+    showEmote(chooseReactionSymbol(hoverPool, hoverSeed), hoverSeed);
+  });
+
+  function showEmote(symbol, seed = Date.now()) {
+    updateEmoteAnchor();
+    emote.textContent = symbol;
+    const typeSymbols = new Set(typeReactionPool());
+    emote.classList.toggle("heart", symbol.includes("♥") || symbol.includes("♡"));
+    emote.classList.toggle("face", FACE_SYMBOLS.has(symbol));
+    emote.classList.toggle("music", symbol.includes("♪") || symbol.includes("♫"));
+    emote.classList.toggle("world", typeSymbols.has(symbol) || ["☆","☁"].includes(symbol));
+
+    const h = hashString(`emote:${seed}:${current?.id || 0}:${symbol}`);
+    const direction = h % 2 ? 1 : -1;
+    const bendDirection = (h >> 3) % 2 ? 1 : -1;
+    const dx = direction * (16 + (h % 24));
+    const dy = -(36 + ((h >> 5) % 24));
+    const arc = bendDirection * (13 + ((h >> 10) % 20));
+    const rot = direction * (14 + ((h >> 15) % 28));
+    const duration = 2480 + ((h >> 20) % 560);
+
+    emote.getAnimations?.().forEach(animation => animation.cancel());
+    emote.classList.add("show");
+    const animation = emote.animate([
+      { opacity: 0, transform: `translate3d(0,3px,0) rotate(${-rot * .30}deg) scale(.74)`, offset: 0 },
+      { opacity: .98, transform: `translate3d(${dx * .02}px,0,0) rotate(${-rot * .20}deg) scale(1.10)`, offset: .12 },
+      { opacity: 1, transform: `translate3d(${dx * .14 + arc * .35}px,${dy * .17}px,0) rotate(${-rot * .02}deg) scale(1.055)`, offset: .28 },
+      { opacity: .98, transform: `translate3d(${dx * .34 + arc * .90}px,${dy * .40}px,0) rotate(${rot * .26}deg) scale(1.015)`, offset: .46 },
+      { opacity: .90, transform: `translate3d(${dx * .58 + arc}px,${dy * .62}px,0) rotate(${rot * .52}deg) scale(.98)`, offset: .64 },
+      { opacity: .62, transform: `translate3d(${dx * .80 + arc * .55}px,${dy * .82}px,0) rotate(${rot * .78}deg) scale(.92)`, offset: .82 },
+      { opacity: 0, transform: `translate3d(${dx}px,${dy}px,0) rotate(${rot}deg) scale(.82)`, offset: 1 }
+    ], {
+      duration,
+      easing: "cubic-bezier(.22,.61,.36,1)",
+      fill: "forwards"
+    });
+    animation.onfinish = () => {
+      emote.classList.remove("show");
+      emote.style.opacity = "0";
+    };
+  }
+
+  function sparkleBurst(seed) {
+    if (reducedMotion.matches) return;
+    const box = getVisibleBox();
+    if (!box) return;
+    const count = 3 + (seed % 2);
+    const anchors = [
+      [.18, .10], [.52, -.02], [.82, .16], [.30, .30]
+    ];
+    const base = Math.max(8, Math.min(12.5, box.width * .061));
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "sparkle";
+      const [ax, ay] = anchors[(seed + i) % anchors.length];
+      const x = box.left + box.width * ax;
+      const y = box.top + box.height * ay;
+      s.style.left = `${Math.max(8, Math.min(box.sceneW-16, x)).toFixed(1)}px`;
+      s.style.top = `${Math.max(8, Math.min(box.sceneH-16, y)).toFixed(1)}px`;
+      s.style.setProperty("--star-size", `${(base + ((seed + i*3)%3)).toFixed(1)}px`);
+      s.style.setProperty("--sx", `${-8 + ((seed + i * 11) % 17)}px`);
+      s.style.setProperty("--sy", `${-13 - ((seed + i * 5) % 10)}px`);
+      visitor.appendChild(s);
+      requestAnimationFrame(() => s.classList.add("pop"));
+      setTimeout(() => s.remove(), 2250);
+    }
+  }
+
+  const reactionPools = {
+    calm: [
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(0,-8px,0)",offset:.42},{transform:"translate3d(0,0,0)"}], duration:1220, emotes:emotionPoolFor("calm", ["^_^","._."]) },
+      { frames: [{transform:"translate3d(0,0,0) rotate(0deg)"},{transform:"translate3d(4px,-3px,0) rotate(1.2deg)",offset:.45},{transform:"translate3d(0,0,0) rotate(0deg)"}], duration:1320, emotes:emotionPoolFor("calm", ["♫","☆"]) }
+    ],
+    curious: [
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(7px,-6px,0)",offset:.38},{transform:"translate3d(3px,-4px,0)",offset:.62},{transform:"translate3d(0,0,0)"}], duration:1360, emotes:emotionPoolFor("curious", ["??","O_O"]) },
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(0,-12px,0)",offset:.36},{transform:"translate3d(0,1px,0)",offset:.72},{transform:"translate3d(0,0,0)"}], duration:1220, emotes:emotionPoolFor("curious", ["O_O","♫"]) }
+    ],
+    lively: [
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(-7px,-11px,0)",offset:.28},{transform:"translate3d(8px,-8px,0)",offset:.56},{transform:"translate3d(0,0,0)"}], duration:1280, emotes:emotionPoolFor("lively", ["!!","♥","^.^"]) },
+      { frames: [{transform:"translate3d(0,0,0) scale(1)"},{transform:"translate3d(0,3px,0) scale(.975)",offset:.24},{transform:"translate3d(0,-13px,0) scale(1.018)",offset:.55},{transform:"translate3d(0,0,0) scale(1)"}], duration:1200, emotes:emotionPoolFor("lively", ["?!","♫"]) }
+    ],
+    shy: [
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(-10px,3px,0) scale(.985)",offset:.35},{transform:"translate3d(-5px,1px,0)",offset:.68},{transform:"translate3d(0,0,0)"}], duration:1420, emotes:emotionPoolFor("shy", [";_;","._."]) },
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(5px,-5px,0)",offset:.43},{transform:"translate3d(0,0,0)"}], duration:1260, emotes:emotionPoolFor("shy", ["^_^","._."]) }
+    ],
+    sleepy: [
+      { frames: [{transform:"translate3d(0,0,0) scale(1)"},{transform:"translate3d(0,3px,0) scaleX(1.015) scaleY(.985)",offset:.5},{transform:"translate3d(0,0,0) scale(1)"}], duration:1540, emotes:emotionPoolFor("sleepy", ["u_u","-ᴗ-"]) },
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(3px,-4px,0)",offset:.38},{transform:"translate3d(0,0,0)"}], duration:1320, emotes:emotionPoolFor("sleepy", ["u_u","._."]) }
+    ]
+  };
+
+  async function playReaction(seed = Date.now()) {
+    if (reacting || reducedMotion.matches || !current) return;
+    reacting = true;
+    const temperament = visitor.dataset.temperament || "calm";
+    const pool = reactionPools[temperament] || reactionPools.calm;
+    const pick = pool[hashString(`${seed}:${current.id}:${temperament}`) % pool.length];
+    const emotePool = pick.emotes || [pick.emote || "?"];
+    showEmote(chooseReactionSymbol(emotePool, hashString(`${seed}:symbol:${current.id}`)), seed);
+    sparkleBurst(hashString(`${seed}:spark`));
+    await animate(reaction, pick.frames, {
+      duration: Math.round(pick.duration * 1.28),
+      easing: "cubic-bezier(.37,0,.63,1)",
+      fill: "none"
+    });
+    reacting = false;
+  }
+
+  stage.addEventListener("pointermove", event => {
+    if (reducedMotion.matches) return;
+    const rect = stage.getBoundingClientRect();
+    const nx = ((event.clientX - rect.left) / rect.width - .5) * 2;
+    const ny = ((event.clientY - rect.top) / rect.height - .5) * 2;
+    setLook(Math.max(-2.4, Math.min(2.4, nx * 2.8)), Math.max(-1.8, Math.min(1.8, ny * 2.1)));
+  });
+
+  let singleClickTimer = null;
+  const SINGLE_CLICK_DELAY = 235;
+
+  stage.addEventListener("click", event => {
+    if (event.detail > 1) {
+      clearTimeout(singleClickTimer);
+      singleClickTimer = null;
+      return;
+    }
+    clearTimeout(singleClickTimer);
+    singleClickTimer = setTimeout(() => {
+      singleClickTimer = null;
+      playReaction();
+    }, SINGLE_CLICK_DELAY);
+  });
+
+  document.addEventListener("dblclick", event => {
+    event.preventDefault();
+    clearTimeout(singleClickTimer);
+    singleClickTimer = null;
+    window.parent.postMessage({ type: "companion-toggle-mode" }, "*");
+  });
+  stage.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      playReaction();
+    }
+  });
+
+  function scheduleAutonomousMoment() {
+    clearTimeout(autonomousTimer);
+    const seed = hashString(`${currentHourKey}:${Date.now() >> 14}`);
+    const temperament = visitor.dataset.temperament || "calm";
+    const base = temperament === "lively" ? 19000 : temperament === "sleepy" ? 28000 : 23000;
+    const delay = base + (seed % 15000);
+    autonomousTimer = setTimeout(async () => {
+      if (!document.hidden && !reacting && current) {
+        const direction = seed % 2 ? 1 : -1;
+        const lift = temperament === "lively" ? -4.2 : temperament === "sleepy" ? -1.5 : -2.8;
+        const drift = temperament === "shy" ? direction * -2.0 : direction * 1.8;
+        const frames = [
+          { transform: "translate3d(0,0,0)" },
+          { transform: `translate3d(${drift}px,${lift}px,0)`, offset: .44 },
+          { transform: `translate3d(${drift * .45}px,${lift * .65}px,0)`, offset: .68 },
+          { transform: "translate3d(0,0,0)" }
+        ];
+        if (seed % 4 === 0) {
+          const pool = emotionPoolFor(temperament);
+          showEmote(chooseReactionSymbol(pool, seed), seed);
+        }
+        if (seed % 5 === 0) sparkleBurst(seed);
+        await animate(reaction, frames, { duration: 2450, easing: "cubic-bezier(.37,0,.63,1)" });
+      }
+      scheduleAutonomousMoment();
+    }, delay);
+  }
+
+  const demoMode = (params.get("demo") || "").toLowerCase();
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  function setArrivalVisible() {
+    arrival.getAnimations?.().forEach(a => a.cancel());
+    arrival.style.opacity = "1";
+    arrival.style.transform = "translate3d(0,0,0) scale(1)";
+  }
+
+  function setArrivalHidden() {
+    arrival.getAnimations?.().forEach(a => a.cancel());
+    arrival.style.opacity = "0";
+    arrival.style.transform = "translate3d(28px,8px,0) scale(.95)";
+  }
+
+  async function runTransitionDemo() {
+    clearTimeout(hourTimer);
+    clearTimeout(autonomousTimer);
+    if (reducedMotion.matches) return;
+    while (true) {
+      if (demoMode === "enter") {
+        setArrivalHidden();
+        await wait(900);
+        await enter();
+        await wait(2600);
+      } else if (demoMode === "leave") {
+        setArrivalVisible();
+        await wait(900);
+        await leave();
+        await wait(1900);
+      } else {
+        setArrivalVisible();
+        await wait(1200);
+        await leave();
+        await wait(500);
+        setArrivalHidden();
+        await enter();
+        await wait(2800);
+      }
+    }
+  }
+
+  function scheduleNextHour() {
+    clearTimeout(hourTimer);
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(now.getHours() + 1, 0, 2, 0);
+    hourTimer = setTimeout(async () => {
+      applyEnvironment();
+      await loadVisitor();
+      scheduleNextHour();
+    }, Math.max(1000, next - now));
+  }
+
+  addEventListener("resize", () => { if (currentMeta) { measureVisiblePixels(currentMeta); updateEmoteAnchor(); } });
+  addEventListener("pagehide", () => {
+    if (currentSpriteObjectURL) URL.revokeObjectURL(currentSpriteObjectURL);
+  }, { once: true });
+
+  buildParticles();
+  applyEnvironment();
+  loadVisitor({ initial: true, skipEnter: Boolean(demoMode) }).then(() => {
+    if (["enter","leave","transition"].includes(demoMode)) runTransitionDemo();
+    else scheduleNextHour();
+  });
+  setInterval(applyEnvironment, 60000);
+})();
+</script>
+</body>
+</html>

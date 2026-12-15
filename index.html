@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>Play / Breathe Companion</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:transparent; }
+  body { display:grid; place-items:center; }
+  .shell { position:relative; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden; background:transparent; }
+  .mode-frame {
+    position:absolute; inset:0; width:100%; height:100%; border:0; background:transparent;
+    opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity 420ms cubic-bezier(.22,.61,.36,1), visibility 0s linear 420ms;
+  }
+  .mode-frame.is-active {
+    opacity:1; visibility:visible; pointer-events:auto;
+    transition:opacity 520ms cubic-bezier(.22,.61,.36,1), visibility 0s;
+  }
+  .mode-frame.is-leaving {
+    opacity:0; visibility:visible; pointer-events:none;
+    transition:opacity 360ms cubic-bezier(.37,0,.63,1), visibility 0s linear 360ms;
+  }
+  .mode-frame.is-dormant { display:none; }
+
+  @media (prefers-reduced-motion: reduce) { .mode-frame { transition:none; } }
+</style>
+</head>
+<body>
+<main class="shell" id="shell">
+  <iframe id="pokemonFrame" class="mode-frame is-dormant" title="Pokemon Visitor"></iframe>
+  <iframe id="breathingFrame" class="mode-frame is-dormant" title="Breathing Orb"></iframe>
+
+</main>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const childParams = new URLSearchParams(params);
+  childParams.delete('mode');
+  const suffix = childParams.toString() ? `?${childParams.toString()}` : '';
+
+  const pokemonFrame = document.getElementById('pokemonFrame');
+  const breathingFrame = document.getElementById('breathingFrame');
+  pokemonFrame.src = `pokemon.html${suffix}`;
+  breathingFrame.src = `breathing.html${suffix}`;
+
+  let stored = null;
+  try { stored = localStorage.getItem('companion-mode'); } catch (_) {}
+  const requested = params.get('mode');
+  let mode = requested === 'breathing' || requested === 'pokemon' ? requested : (stored === 'breathing' || stored === 'pokemon' ? stored : 'pokemon');
+
+  let switching = false;
+
+  async function applyMode(next, persist=true, immediate=false) {
+    next = next === 'breathing' ? 'breathing' : 'pokemon';
+    if (!immediate && (switching || next === mode)) return;
+
+    const fromFrame = mode === 'pokemon' ? pokemonFrame : breathingFrame;
+    const toFrame = next === 'pokemon' ? pokemonFrame : breathingFrame;
+    switching = true;
+
+    if (immediate) {
+      mode = next;
+      pokemonFrame.classList.toggle('is-dormant', mode !== 'pokemon');
+      breathingFrame.classList.toggle('is-dormant', mode !== 'breathing');
+      pokemonFrame.classList.toggle('is-active', mode === 'pokemon');
+      breathingFrame.classList.toggle('is-active', mode === 'breathing');
+    } else {
+      fromFrame.classList.remove('is-active');
+      fromFrame.classList.add('is-leaving');
+      await new Promise(resolve => setTimeout(resolve, 370));
+      fromFrame.classList.remove('is-leaving');
+      fromFrame.classList.add('is-dormant');
+
+      mode = next;
+      toFrame.classList.remove('is-dormant');
+      // Let the iframe re-enter layout before starting its fade-in.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      toFrame.classList.add('is-active');
+    }
+
+    const play = mode === 'pokemon';
+    pokemonFrame.setAttribute('aria-hidden', String(!play));
+    breathingFrame.setAttribute('aria-hidden', String(play));
+    if (persist) { try { localStorage.setItem('companion-mode', mode); } catch (_) {} }
+    switching = false;
+  }
+
+
+  window.addEventListener('message', event => {
+    if (event.source !== pokemonFrame.contentWindow && event.source !== breathingFrame.contentWindow) return;
+    if (!event.data || event.data.type !== 'companion-toggle-mode') return;
+    applyMode(mode === 'pokemon' ? 'breathing' : 'pokemon');
+  });
+
+  applyMode(mode, false, true);
+})();
+</script>
+</body>
+</html>
