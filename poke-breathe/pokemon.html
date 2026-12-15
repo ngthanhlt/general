@@ -252,6 +252,37 @@
   .emote.world { color: #5b6177; }
   .emote.show { opacity: 1; }
 
+  .shiny-marker {
+    position: absolute;
+    left: var(--shiny-left, 28%);
+    top: var(--shiny-top, 28%);
+    width: clamp(8px, 2.4vmin, 11px);
+    height: clamp(8px, 2.4vmin, 11px);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 7;
+    opacity: .92;
+    filter:
+      drop-shadow(1px 1px 0 rgba(255,255,255,.58))
+      drop-shadow(0 0 4px rgba(255,220,82,.28));
+  }
+
+  .shiny-marker[hidden] { display: none; }
+
+  .shiny-marker::before,
+  .shiny-marker::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: #f6d84a;
+    border-radius: 1px;
+    transform: translate(-50%, -50%);
+  }
+
+  .shiny-marker::before { width: 26%; height: 100%; }
+  .shiny-marker::after { width: 100%; height: 26%; }
+
   .sparkle {
     position: absolute;
     width: var(--star-size, 11px);
@@ -381,7 +412,7 @@
   }
 
   @media (max-width: 340px), (max-height: 340px) {
-    :root { --scene-size: min(96vmin, 320px); --sprite-size: min(52vmin, 166px); }
+    :root { --scene-size: min(86vmin, 320px); --sprite-size: min(52vmin, 166px); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -410,6 +441,7 @@
     </span>
   </button>
 
+  <span class="shiny-marker" id="shinyMarker" aria-hidden="true" hidden></span>
   <span class="emote" id="emote" aria-hidden="true"></span>
   <span class="loading" id="loading" aria-hidden="true"></span>
 
@@ -424,6 +456,7 @@
 
   const visitor = document.getElementById("visitor");
   const stage = document.getElementById("stage");
+  const shinyMarker = document.getElementById("shinyMarker");
   const arrival = document.getElementById("arrival");
   const attention = document.getElementById("attention");
   const reaction = document.getElementById("reaction");
@@ -862,6 +895,24 @@
     visitor.style.setProperty("--emote-top", `${top.toFixed(1)}px`);
   }
 
+  function updateShinyMarker() {
+    if (!current?.shiny) {
+      shinyMarker.hidden = true;
+      return;
+    }
+    const box = getVisibleBox();
+    if (!box) {
+      shinyMarker.hidden = true;
+      return;
+    }
+    const offset = Math.max(5, Math.min(9, box.width * .055));
+    const left = Math.max(7, Math.min(box.sceneW - 7, box.left - offset));
+    const top = Math.max(7, Math.min(box.sceneH - 7, box.top - offset));
+    visitor.style.setProperty("--shiny-left", `${left.toFixed(1)}px`);
+    visitor.style.setProperty("--shiny-top", `${top.toFixed(1)}px`);
+    shinyMarker.hidden = false;
+  }
+
   function temperamentFor(id) {
     return ["calm", "curious", "lively", "shy", "sleepy"][hashString(`temperament:${id}`) % 5];
   }
@@ -879,6 +930,7 @@
       if (current?.id === next.id) currentTypes = types;
     });
     visitor.dataset.temperament = temperamentFor(next.id);
+    shinyMarker.hidden = true;
     loading.hidden = false;
 
     let meta;
@@ -914,6 +966,7 @@
     stage.setAttribute("aria-label", `Interact with ${next.name}`);
     await pokemon.decode().catch(() => {});
     await measureVisiblePixels(meta);
+    updateShinyMarker();
     loading.hidden = true;
     if (!skipEnter) await enter();
     if (!demoMode) scheduleAutonomousMoment();
@@ -1005,14 +1058,14 @@
     hoverEmoted = false;
   });
 
-  const FACE_SYMBOLS = new Set(["^_^", "o_o", ">_<", "-_-", "^o^", "•ᴗ•", "._.", "O_O", "u_u", "^.^", ";_;", "-ᴗ-"]);
-  const COMMON_EMOTION_SYMBOLS = ["?", "!", "!?", "?!", "♪", "♫", "♡", "☆", "^_^", "o_o", "^o^", "•ᴗ•", "._."];
+  const FACE_SYMBOLS = new Set(["^_^", "o_o", ">_<", "-_-", "^o^", "._.", "O_O", "u_u", ";_;", "-ᴗ-"]);
+  const COMMON_EMOTION_SYMBOLS = ["?", "♪", "♡", "☆", "^_^"];
   const TEMPERAMENT_EMOTION_SYMBOLS = {
-    calm: ["♡", "♪", "^_^", "•ᴗ•", "-ᴗ-", "?", "☆", "._."],
-    curious: ["?", "??", "!?", "o_o", "O_O", "♪", "☆", "^_^"],
-    lively: ["!", "!!", "!?", "♪", "♫", "^o^", "^.^", "☆", "♡"],
-    shy: ["!?", "?!", "?", ">_<", ";_;", "♡", "♪", "^_^", "._."],
-    sleepy: ["?", "-_-", "u_u", "-ᴗ-", "♡", "♪", "☆", "._."]
+    calm: ["♡", "♪", "^_^", "-ᴗ-", "?", "☆"],
+    curious: ["?", "??", "!?", "o_o", "O_O", "☆"],
+    lively: ["!", "!!", "!?", "♪", "♫", "^o^", "☆", "♡"],
+    shy: ["!?", "?", ">_<", ";_;", "♡", "♪", "._."],
+    sleepy: ["?", "-_-", "u_u", "-ᴗ-", "♡", "♪", "☆"]
   };
 
   function emotionPoolFor(temperament, extras = []) {
@@ -1143,7 +1196,7 @@
       { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(0,-12px,0)",offset:.36},{transform:"translate3d(0,1px,0)",offset:.72},{transform:"translate3d(0,0,0)"}], duration:1220, emotes:emotionPoolFor("curious", ["O_O","♫"]) }
     ],
     lively: [
-      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(-7px,-11px,0)",offset:.28},{transform:"translate3d(8px,-8px,0)",offset:.56},{transform:"translate3d(0,0,0)"}], duration:1280, emotes:emotionPoolFor("lively", ["!!","♥","^.^"]) },
+      { frames: [{transform:"translate3d(0,0,0)"},{transform:"translate3d(-7px,-11px,0)",offset:.28},{transform:"translate3d(8px,-8px,0)",offset:.56},{transform:"translate3d(0,0,0)"}], duration:1280, emotes:emotionPoolFor("lively", ["!!","♥"]) },
       { frames: [{transform:"translate3d(0,0,0) scale(1)"},{transform:"translate3d(0,3px,0) scale(.975)",offset:.24},{transform:"translate3d(0,-13px,0) scale(1.018)",offset:.55},{transform:"translate3d(0,0,0) scale(1)"}], duration:1200, emotes:emotionPoolFor("lively", ["?!","♫"]) }
     ],
     shy: [
@@ -1293,7 +1346,14 @@
     }, Math.max(1000, next - now));
   }
 
-  addEventListener("resize", () => { if (currentMeta) { measureVisiblePixels(currentMeta); updateEmoteAnchor(); } });
+  addEventListener("resize", () => {
+    if (currentMeta) {
+      measureVisiblePixels(currentMeta).then(() => {
+        updateEmoteAnchor();
+        updateShinyMarker();
+      });
+    }
+  });
   addEventListener("pagehide", () => {
     if (currentSpriteObjectURL) URL.revokeObjectURL(currentSpriteObjectURL);
   }, { once: true });
