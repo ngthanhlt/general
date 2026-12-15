@@ -5,75 +5,76 @@ A small Notion-friendly widget with two modes: an hourly Pokémon visitor and a 
 ## Play
 
 - A new Pokémon visitor each hour
-- Hourly selection is stable for the full hour
+- The same visitor stays for the full hour
 - All available Pokémon species are eligible
-- Occasional shiny visitors
+- Occasional shiny visitors, marked with a small yellow star
 - Animated Pokémon Showdown sprites
-- Time-of-day ambient colors for dawn, morning, noon, afternoon, evening, and night
-- Adaptive animation calming based on the original GIF speed, temperament, and time of day
-- Optional **Slower** playback for an extra-calm animation
+- Time-based ambient colors for dawn, morning, noon, afternoon, evening, and night
+- Battle-style terrain matched to each Pokémon
 - Hover, click, and occasional idle reactions
-- Reactions include punctuation, music, text faces, hearts, stars, and occasional type-related symbols
 - Smooth entrance and departure animations
+
+### Terrain
+
+Each Pokémon gets four ranked terrain options based on its PokéAPI habitat and types.
+
+The most suitable terrain appears most often:
+
+- **Rank 1:** 52%
+- **Rank 2:** 26%
+- **Rank 3:** 14%
+- **Rank 4:** 8%
+
+Terrain options include:
+
+- Meadow
+- Forest
+- Route
+- City
+- Beach
+- Beach shore
+- River
+- Deep sea
+- Desert
+- Mountain
+- Thunder plains
+- Damp cave
+- Earthy cave
+- Ice cave
+- Volcano cave
+
+The terrain is positioned from the Pokémon's visible ground-contact area rather than from the sprite canvas, helping different body shapes and poses sit naturally on the battlefield.
 
 ### Animation Speed
 
-The battle sprites are calmed automatically by default. Faster GIFs are slowed more, while naturally slower animations stay closer to their original timing.
+Pokémon Showdown sprites were designed for battle, so their original animation can be quite fast.
 
-Hover near the small speed-control area below the Pokémon to reveal:
+Poke Breathe automatically calms each animation based on:
 
-- **Slower** — adds a stronger slowdown on top of the adaptive baseline
-- **As-is** — returns to the normal adaptive calm speed
+- the original GIF frame speed
+- total loop length
+- Pokémon temperament
+- time of day
 
-The selected speed mode is remembered in the browser.
+Naturally slower animations stay closer to their original timing, while faster battle animations are slowed more.
 
-## Breathe
+Hover near the speed control above the Pokémon to switch between:
 
-Four breathing patterns:
+- **Slower** — a stronger calming effect
+- **As-is** — the normal adaptive calm speed
 
-- **Coherent** — 5 in · 5 out
-- **Box** — 4 in · 4 hold · 4 out · 4 hold
-- **4-7-8** — 4 in · 7 hold · 8 out
-- **Relax** — 4 in · 6 out
+The selected setting is remembered in the browser.
 
-The orb expands and contracts with each breathing phase and displays the current action and countdown.
+### Reactions
 
-## Switching Modes
+Each Pokémon has a temperament:
 
-Double-click anywhere in the active scene to switch between **Play** and **Breathe**.
+- Calm
+- Curious
+- Lively
+- Shy
+- Sleepy
 
-The last selected mode is remembered in the browser.
+Temperament influences its reactions without limiting it to a single mood.
 
-## Appearance
-
-- Designed to blend into Notion
-- Light and dark theme support
-- Time-aware ambient colors in Play mode
-- Responsive Pokémon and breathing-orb sizing
-- Reduced-motion support
-
-## URL Options
-
-Useful for testing or choosing a specific state:
-
-- `?mode=pokemon`
-- `?mode=breathing`
-- `?theme=light`
-- `?theme=dark`
-- `?pokemon=25` — show a specific Pokémon
-- `?shiny=0` or `?shiny=1`
-- `?hour=18` — preview a specific time-of-day ambience
-- `?spriteSlow=1.3` — manually override the adaptive slowdown
-- `?spriteMode=slower`
-- `?spriteMode=as-is`
-- `?demo=enter`
-- `?demo=leave`
-- `?demo=transition`
-
-Options can be combined:
-
-`?mode=pokemon&pokemon=25&hour=18&shiny=0`
-
-## Sources
-
-Play mode uses PokéAPI data and animated sprites from the PokéAPI sprites repository, including Pokémon Showdown battle animations from the Smogon community.
+Reactions can include punctuation, music, simple
