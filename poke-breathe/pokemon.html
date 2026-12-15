@@ -305,6 +305,75 @@
     50% { opacity: .50; transform: scale(1.16); }
   }
 
+  .speed-zone {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 100px;
+    height: 42px;
+    transform: translateX(-50%);
+    display: grid;
+    place-items: center;
+    z-index: 8;
+  }
+
+  .speed-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    padding: 5px 8px 6px;
+    margin: 0;
+    background: transparent;
+    color: rgba(62, 68, 88, .78);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(12px, 3.2vmin, 14px);
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: .01em;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, 2px, 0);
+    transition: opacity 220ms ease, transform 320ms cubic-bezier(.2,.8,.2,1), color 220ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .speed-zone:not([data-suppressed="true"]):hover .speed-switch {
+      opacity: .78;
+      pointer-events: auto;
+      transform: translate3d(0,0,0);
+    }
+    .speed-zone:not([data-suppressed="true"]):hover .speed-switch:hover {
+      opacity: .94;
+      color: rgba(48, 54, 73, .90);
+    }
+  }
+
+  .speed-switch:focus-visible {
+    opacity: .86;
+    pointer-events: auto;
+    transform: translate3d(0,0,0);
+    outline: 1px solid rgba(113, 133, 170, .30);
+    outline-offset: 3px;
+    border-radius: 999px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .speed-switch {
+      color: rgba(226, 231, 244, .82);
+      text-shadow: 0 1px 6px rgba(8, 12, 24, .58);
+    }
+    .speed-zone:not([data-suppressed="true"]):hover .speed-switch:hover {
+      color: rgba(244, 247, 255, .96);
+    }
+    .speed-switch:focus-visible {
+      color: rgba(244, 247, 255, .94);
+      outline-color: rgba(205, 216, 241, .34);
+    }
+  }
+
   .stage:focus-visible {
     outline: 2px solid rgba(113, 133, 170, .34);
     outline-offset: 6px;
@@ -343,6 +412,10 @@
 
   <span class="emote" id="emote" aria-hidden="true"></span>
   <span class="loading" id="loading" aria-hidden="true"></span>
+
+  <div class="speed-zone" id="speedZone" aria-label="Pokemon animation speed">
+    <button class="speed-switch" id="speedSwitch" type="button">Slower</button>
+  </div>
 </main>
 
 <script>
@@ -359,6 +432,8 @@
   const particles = document.getElementById("particles");
   const emote = document.getElementById("emote");
   const loading = document.getElementById("loading");
+  const speedZone = document.getElementById("speedZone");
+  const speedSwitch = document.getElementById("speedSwitch");
 
   const params = new URLSearchParams(location.search);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -380,6 +455,21 @@
     ? null
     : Number(spriteSlowParam);
   const hasRequestedSpriteSlow = Number.isFinite(requestedSpriteSlow);
+  const SPEED_MODE_KEY = "poke-breathe:pokemon-speed-mode";
+  const speedModeParam = (params.get("spriteMode") || "").toLowerCase();
+
+  function readStoredSpeedMode() {
+    if (speedModeParam === "slower" || speedModeParam === "as-is") return speedModeParam;
+    try {
+      const stored = localStorage.getItem(SPEED_MODE_KEY);
+      return stored === "slower" ? "slower" : "as-is";
+    } catch {
+      return "as-is";
+    }
+  }
+
+  let spritePlaybackMode = readStoredSpeedMode();
+  let speedChangeToken = 0;
 
   function hashString(str) {
     let h = 2166136261;
@@ -534,43 +624,77 @@
     return preferred;
   }
 
-  function adaptiveSpriteSlowFactor(delays) {
-    if (hasRequestedSpriteSlow) return Math.max(1, Math.min(2.2, requestedSpriteSlow));
+  function adaptiveSpriteSlowFactor(delays, mode = spritePlaybackMode) {
     const usable = delays.filter(d => d >= 2 && d <= 100).sort((a,b) => a-b);
-    if (!usable.length) return 1.24;
-
-    const mid = usable.length >> 1;
-    const median = usable.length % 2 ? usable[mid] : (usable[mid - 1] + usable[mid]) / 2;
-    const p75 = usable[Math.min(usable.length - 1, Math.floor((usable.length - 1) * .75))];
-    const loopCs = usable.reduce((sum, d) => sum + d, 0);
-
-    // Keep hectic battle loops calmer without making naturally relaxed sprites sluggish.
-    let factor;
-    if (median <= 3.5) factor = 1.62;
-    else if (median <= 5) factor = 1.48;
-    else if (median <= 6.5) factor = 1.34;
-    else if (median <= 8.5) factor = 1.22;
-    else if (median <= 10.5) factor = 1.14;
-    else if (median <= 12.5) factor = 1.08;
-    else factor = 1.02;
-
-    // Whole-loop cadence matters too: long loops should stay close to native speed.
-    if (loopCs >= 220) factor = Math.min(factor, 1.10);
-    else if (loopCs >= 170) factor = Math.min(factor, 1.18);
-    else if (loopCs >= 135) factor = Math.min(factor, 1.28);
-
-    // Native holds are another signal not to amplify pauses.
-    if (p75 >= 22) factor = Math.min(factor, 1.12);
-    else if (p75 >= 16) factor = Math.min(factor, 1.24);
-
     const temperament = visitor.dataset.temperament || "calm";
-    const temperamentNudge = { lively: -.035, curious: -.015, calm: 0, shy: .018, sleepy: .025 }[temperament] || 0;
-    const seed = hashString(`sprite-speed:${currentHourKey}:${current?.id || 0}:${temperament}`);
-    const jitter = ((seed % 1001) / 1000 - .5) * .07; // ±0.035, deterministic for the hour.
-    return Math.max(1.0, Math.min(1.68, factor + temperamentNudge + jitter));
+    const phase = phaseForHour(activeHour());
+
+    let median = 0;
+    let p75 = 0;
+    let loopCs = 0;
+    if (usable.length) {
+      const mid = usable.length >> 1;
+      median = usable.length % 2 ? usable[mid] : (usable[mid - 1] + usable[mid]) / 2;
+      p75 = usable[Math.min(usable.length - 1, Math.floor((usable.length - 1) * .75))];
+      loopCs = usable.reduce((sum, d) => sum + d, 0);
+    }
+
+    let factor;
+    if (hasRequestedSpriteSlow) {
+      factor = Math.max(1, Math.min(2.2, requestedSpriteSlow));
+    } else if (!usable.length) {
+      factor = 1.24;
+    } else {
+      // Baseline "As-is" is still the adaptive calm playback used by this widget,
+      // not the raw battle-GIF speed. Fast source loops receive more intervention;
+      // already-relaxed loops stay close to native timing.
+      if (median <= 3.5) factor = 1.62;
+      else if (median <= 5) factor = 1.48;
+      else if (median <= 6.5) factor = 1.34;
+      else if (median <= 8.5) factor = 1.22;
+      else if (median <= 10.5) factor = 1.14;
+      else if (median <= 12.5) factor = 1.08;
+      else factor = 1.02;
+
+      if (loopCs >= 220) factor = Math.min(factor, 1.10);
+      else if (loopCs >= 170) factor = Math.min(factor, 1.18);
+      else if (loopCs >= 135) factor = Math.min(factor, 1.28);
+
+      if (p75 >= 22) factor = Math.min(factor, 1.12);
+      else if (p75 >= 16) factor = Math.min(factor, 1.24);
+
+      const temperamentNudge = { lively: -.035, curious: -.015, calm: 0, shy: .018, sleepy: .025 }[temperament] || 0;
+      const seed = hashString(`sprite-speed:${currentHourKey}:${current?.id || 0}:${temperament}`);
+      const jitter = ((seed % 1001) / 1000 - .5) * .07;
+      factor += temperamentNudge + jitter;
+    }
+
+    factor = Math.max(1.0, Math.min(1.68, factor));
+
+    if (mode === "slower") {
+      // Deliberately distinct second tier. It compounds the adaptive calm baseline
+      // instead of merely nudging it, while long/slow native loops get protection.
+      let multiplier;
+      if (loopCs >= 220) multiplier = 1.22;
+      else if (loopCs >= 170) multiplier = 1.28;
+      else if (loopCs >= 135) multiplier = 1.34;
+      else if (factor >= 1.48) multiplier = 1.42;
+      else if (factor >= 1.28) multiplier = 1.48;
+      else multiplier = 1.54;
+
+      multiplier += { lively: -.015, curious: 0, calm: .015, shy: .025, sleepy: .035 }[temperament] || 0;
+      multiplier += { dawn: .01, morning: -.01, noon: -.015, afternoon: 0, evening: .02, night: .03 }[phase] || 0;
+      const seed = hashString(`sprite-slower:${currentHourKey}:${current?.id || 0}:${temperament}:${phase}`);
+      multiplier += ((seed % 401) / 400 - .5) * .04;
+
+      factor *= multiplier;
+      factor = Math.min(2.55, factor);
+    }
+
+    return Math.max(1.0, factor);
   }
 
-  async function slowedGifObjectURL(url) {
+  async function slowedGifObjectURL(url, mode = spritePlaybackMode) {
     if (!/\.gif(?:$|[?#])/i.test(url)) return null;
     try {
       const res = await fetch(url, { cache: "force-cache", mode: "cors" });
@@ -586,7 +710,7 @@
         }
       }
       if (!frames.length) return null;
-      const factor = adaptiveSpriteSlowFactor(frames.map(frame => frame.delay));
+      const factor = adaptiveSpriteSlowFactor(frames.map(frame => frame.delay), mode);
       if (factor <= 1.01) return null;
       for (const frame of frames) {
         const scaled = Math.round(frame.delay * factor);
@@ -769,14 +893,19 @@
       currentSpriteObjectURL = null;
     }
     if (meta.kind === "animated") {
-      const slowed = await slowedGifObjectURL(meta.url);
+      const originalUrl = meta.url;
+      const slowed = await slowedGifObjectURL(originalUrl, spritePlaybackMode);
       if (slowed) {
         currentSpriteObjectURL = slowed;
-        meta = { ...meta, originalUrl: meta.url, url: slowed, slowed: true };
+        meta = { ...meta, originalUrl, url: slowed, slowed: true };
+      } else {
+        delete visitor.dataset.spriteSlow;
+        meta = { ...meta, originalUrl, slowed: false };
       }
+    } else {
+      delete visitor.dataset.spriteSlow;
     }
 
-    delete visitor.dataset.spriteSlow;
     currentMeta = meta;
     tuneSprite(meta);
     pokemon.crossOrigin = "anonymous";
@@ -789,6 +918,82 @@
     if (!skipEnter) await enter();
     if (!demoMode) scheduleAutonomousMoment();
   }
+
+  function updateSpeedSwitch() {
+    const destination = spritePlaybackMode === "slower" ? "As-is" : "Slower";
+    speedSwitch.textContent = destination;
+    speedSwitch.setAttribute("aria-label", `Use ${destination.toLowerCase()} Pokemon animation speed`);
+    visitor.dataset.speedMode = spritePlaybackMode;
+  }
+
+  function persistSpeedMode() {
+    try { localStorage.setItem(SPEED_MODE_KEY, spritePlaybackMode); } catch {}
+  }
+
+  async function applySpritePlaybackMode(nextMode) {
+    nextMode = nextMode === "slower" ? "slower" : "as-is";
+    if (nextMode === spritePlaybackMode && currentMeta) {
+      updateSpeedSwitch();
+      return;
+    }
+
+    spritePlaybackMode = nextMode;
+    persistSpeedMode();
+    updateSpeedSwitch();
+
+    if (!currentMeta || currentMeta.kind !== "animated") return;
+    const token = ++speedChangeToken;
+    const originalUrl = currentMeta.originalUrl || currentMeta.url;
+    const oldObjectURL = currentSpriteObjectURL;
+    loading.hidden = false;
+
+    try {
+      const slowed = await slowedGifObjectURL(originalUrl, spritePlaybackMode);
+      if (token !== speedChangeToken) {
+        if (slowed) URL.revokeObjectURL(slowed);
+        return;
+      }
+
+      const nextUrl = slowed || originalUrl;
+      const probe = new Image();
+      probe.crossOrigin = "anonymous";
+      probe.src = nextUrl;
+      await probe.decode().catch(() => {});
+      if (token !== speedChangeToken) {
+        if (slowed) URL.revokeObjectURL(slowed);
+        return;
+      }
+
+      pokemon.src = nextUrl;
+      await pokemon.decode().catch(() => {});
+      if (oldObjectURL && oldObjectURL !== slowed) URL.revokeObjectURL(oldObjectURL);
+      currentSpriteObjectURL = slowed || null;
+      currentMeta = { ...currentMeta, originalUrl, url: nextUrl, slowed: Boolean(slowed) };
+      await measureVisiblePixels(currentMeta);
+    } finally {
+      if (token === speedChangeToken) loading.hidden = true;
+    }
+  }
+
+  updateSpeedSwitch();
+
+  speedZone.addEventListener("pointerleave", () => {
+    speedZone.dataset.suppressed = "false";
+  });
+
+  speedSwitch.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const nextMode = spritePlaybackMode === "slower" ? "as-is" : "slower";
+    speedZone.dataset.suppressed = "true";
+    speedSwitch.blur();
+    applySpritePlaybackMode(nextMode);
+  });
+
+  speedSwitch.addEventListener("dblclick", event => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
 
   function setLook(x, y) {
     attention.style.setProperty("--look-x", `${x}px`);
@@ -993,6 +1198,7 @@
   });
 
   document.addEventListener("dblclick", event => {
+    if (speedZone.contains(event.target)) return;
     event.preventDefault();
     clearTimeout(singleClickTimer);
     singleClickTimer = null;
