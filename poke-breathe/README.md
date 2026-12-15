@@ -1,4 +1,4 @@
-# Poke Breathe
+# Poke-Breathe
 
 A small Notion-friendly widget with two modes: an hourly Pokémon visitor and a breathing orb.
 
