@@ -58,12 +58,12 @@
   }
 
   .atmosphere {
-    inset: -1%;
+    inset: -6%;
     border-radius: 50%;
     background:
-      radial-gradient(ellipse at 45% 40%, var(--sky-1) 0%, color-mix(in srgb, var(--sky-1) 60%, transparent) 31%, transparent 72%),
-      radial-gradient(ellipse at 61% 61%, var(--sky-2) 0%, color-mix(in srgb, var(--sky-2) 48%, transparent) 30%, transparent 70%);
-    filter: blur(15px);
+      radial-gradient(ellipse at 45% 40%, var(--sky-1) 0%, color-mix(in srgb, var(--sky-1) 60%, transparent) 34%, transparent 78%),
+      radial-gradient(ellipse at 61% 61%, var(--sky-2) 0%, color-mix(in srgb, var(--sky-2) 48%, transparent) 33%, transparent 76%);
+    filter: blur(18px);
     opacity: .82;
     transform-origin: 50% 50%;
     will-change: transform, opacity;
@@ -77,10 +77,10 @@
   }
 
   .aura {
-    left: 17%;
-    right: 17%;
-    top: 22%;
-    bottom: 18%;
+    left: 12%;
+    right: 12%;
+    top: 17%;
+    bottom: 13%;
     border-radius: 50%;
     background: radial-gradient(circle, var(--aura) 0%, color-mix(in srgb, var(--aura) 48%, transparent) 36%, transparent 75%);
     filter: blur(11px);
@@ -96,7 +96,7 @@
   }
 
 
-  .particles { inset: 8%; overflow: hidden; border-radius: 50%; }
+  .particles { inset: 5%; overflow: hidden; border-radius: 50%; }
 
   .particle {
     position: absolute;
@@ -444,6 +444,7 @@
 
   @media (max-width: 340px), (max-height: 340px) {
     :root { --scene-size: min(76vmin, 300px); --sprite-size: min(50vmin, 160px); }
+    .atmosphere { inset: -4%; }
   }
 
   @media (prefers-reduced-motion: reduce) {
