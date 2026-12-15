@@ -1,4 +1,4 @@
-# Poke-Breathe
+# Poke Breathe
 
 A small Notion-friendly widget with two modes: an hourly Pokémon visitor and a breathing orb.
 
@@ -77,4 +77,64 @@ Each Pokémon has a temperament:
 
 Temperament influences its reactions without limiting it to a single mood.
 
-Reactions can include punctuation, music, simple
+Reactions can include punctuation, music, simple text faces, hearts, stars, and occasional symbols related to the Pokémon's type.
+
+## Breathe
+
+Four breathing patterns:
+
+- **Coherent** — 5 in · 5 out
+- **Box** — 4 in · 4 hold · 4 out · 4 hold
+- **4-7-8** — 4 in · 7 hold · 8 out
+- **Relax** — 4 in · 6 out
+
+The orb expands and contracts with each breathing phase and displays the current action and countdown.
+
+## Switching Modes
+
+Double-click anywhere in the active scene to switch between **Play** and **Breathe**.
+
+The last selected mode is remembered in the browser.
+
+## Appearance
+
+- Designed to blend into Notion
+- Light and dark theme support
+- Time-aware ambient colors
+- Responsive Pokémon and breathing-orb sizing
+- Reduced-motion support
+
+## URL Options
+
+Useful for testing or choosing a specific state:
+
+- `?mode=pokemon`
+- `?mode=breathing`
+- `?theme=light`
+- `?theme=dark`
+- `?pokemon=25` — show a specific Pokémon
+- `?shiny=0` or `?shiny=1`
+- `?hour=18` — preview a specific time-of-day ambience
+- `?spriteSlow=1.3` — manually override adaptive sprite slowdown
+- `?spriteMode=slower`
+- `?spriteMode=as-is`
+- `?terrain=off` — disable terrain
+- `?terrain=meadow`
+- `?terrain=forest`
+- `?terrain=desert`
+- `?terrain=deepsea`
+- `?demo=enter`
+- `?demo=leave`
+- `?demo=transition`
+
+Terrain names can be forced using any of the available terrain names.
+
+Options can be combined:
+
+`?mode=pokemon&pokemon=25&hour=18&shiny=0&terrain=forest`
+
+## Sources
+
+Play mode uses PokéAPI for Pokémon, type, and habitat data.
+
+Animated sprites and battle terrain assets come from the Pokémon Showdown / Smogon sprite and battle asset collections available through the PokéAPI sprites repository and Pokémon Showdown.
