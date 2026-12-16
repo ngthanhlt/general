@@ -416,6 +416,64 @@
     .orb-shell.mode-visible .mode-arrow:not([hidden]) { opacity: 1; pointer-events: auto; }
   }
 
+  /* Short/wide embeds (for example compact Notion blocks). Keep a real
+     glow margin and move navigation outside the copy area. */
+  @media (max-height: 320px) and (min-width: 260px) {
+    :root {
+      --orb-size: min(calc(100vw - 96px), calc(100vh - 64px), 360px);
+    }
+
+    .orb-main::before {
+      inset: -20px;
+      filter: blur(7px);
+      opacity: .68;
+    }
+
+    .center-copy {
+      padding: 0 5%;
+    }
+
+    .mode-name,
+    .paused-name {
+      font-size: clamp(20px, 9.4cqw, 32px);
+    }
+
+    .mode-pattern {
+      margin-top: 5px;
+      font-size: clamp(10.5px, 4.7cqw, 14px);
+      letter-spacing: .015em;
+    }
+
+    .phase-name {
+      font-size: clamp(19px, 8.3cqw, 29px);
+    }
+
+    .phase-seconds {
+      margin-top: 4px;
+      font-size: clamp(44px, 20cqw, 74px);
+    }
+
+    .paused-hint {
+      margin-top: 5px;
+      font-size: clamp(10px, 4.1cqw, 13px);
+    }
+
+    .mode-arrow {
+      width: 34px;
+      height: 34px;
+    }
+    .mode-arrow.left { left: -38px; }
+    .mode-arrow.right { right: -38px; }
+    .mode-arrow svg { width: 19px; height: 19px; }
+
+    .cancel-button {
+      width: 30px;
+      height: 30px;
+      top: 3%;
+      right: 3%;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .orb { animation: none; }
   }
@@ -599,16 +657,19 @@
 
     // Use the orb itself, not the iframe, as the sizing reference.
     const orbWidth = orbShell.getBoundingClientRect().width;
-    const reservedForArrows = 66;
-    const available = Math.max(136, orbWidth - reservedForArrows);
+    const shortWide = innerHeight <= 320 && innerWidth >= 260;
+    const reservedForArrows = shortWide ? 12 : 66;
+    const available = Math.max(shortWide ? 118 : 136, orbWidth - reservedForArrows);
 
-    let size = Math.min(16.5, Math.max(11.5, orbWidth * 0.0425));
+    let size = shortWide
+      ? Math.min(14, Math.max(10.5, orbWidth * 0.047))
+      : Math.min(16.5, Math.max(11.5, orbWidth * 0.0425));
     pattern.style.fontSize = `${size}px`;
     pattern.style.letterSpacing = '0.022em';
 
     // Measure the rendered line and shrink only as much as needed to keep it on one line.
     for (let i = 0; i < 10 && pattern.getBoundingClientRect().width > available; i += 1) {
-      size = Math.max(10.4, size - 0.35);
+      size = Math.max(shortWide ? 9.8 : 10.4, size - 0.35);
       pattern.style.fontSize = `${size}px`;
     }
   }
