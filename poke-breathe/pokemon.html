@@ -369,21 +369,26 @@
   .speed-zone {
     position: absolute;
     left: 50%;
-    top: 0;
+    top: -9px;
     bottom: auto;
-    width: 100px;
-    height: 42px;
+    width: 160px;
+    height: 68px;
     transform: translateX(-50%);
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    padding-top: 3px;
     z-index: 8;
   }
 
-  .speed-switch {
+  .speed-switch,
+  .pokemon-info-link {
     appearance: none;
     -webkit-appearance: none;
     border: 0;
-    padding: 5px 8px 6px;
+    padding: 4px 8px;
     margin: 0;
     background: transparent;
     color: rgba(62, 68, 88, .78);
@@ -399,22 +404,32 @@
     transform: translate3d(0, 2px, 0);
     transition: opacity 220ms ease, transform 320ms cubic-bezier(.2,.8,.2,1), color 220ms ease;
     -webkit-tap-highlight-color: transparent;
+    white-space: nowrap;
+  }
+
+  .pokemon-info-link {
+    font-size: clamp(11px, 2.9vmin, 13px);
+    text-decoration: none;
+    opacity: 0;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .speed-zone:not([data-suppressed="true"]):hover .speed-switch {
+    .speed-zone:not([data-suppressed="true"]):hover .speed-switch,
+    .speed-zone:not([data-suppressed="true"]):hover .pokemon-info-link {
       opacity: .78;
       pointer-events: auto;
       transform: translate3d(0,0,0);
     }
-    .speed-zone:not([data-suppressed="true"]):hover .speed-switch:hover {
-      opacity: .94;
-      color: rgba(48, 54, 73, .90);
+    .speed-zone:not([data-suppressed="true"]):hover .speed-switch:hover,
+    .speed-zone:not([data-suppressed="true"]):hover .pokemon-info-link:hover {
+      opacity: .96;
+      color: rgba(48, 54, 73, .92);
     }
   }
 
-  .speed-switch:focus-visible {
-    opacity: .86;
+  .speed-switch:focus-visible,
+  .pokemon-info-link:focus-visible {
+    opacity: .88;
     pointer-events: auto;
     transform: translate3d(0,0,0);
     outline: 1px solid rgba(113, 133, 170, .30);
@@ -423,14 +438,17 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    .speed-switch {
+    .speed-switch,
+    .pokemon-info-link {
       color: rgba(226, 231, 244, .82);
       text-shadow: 0 1px 6px rgba(8, 12, 24, .58);
     }
-    .speed-zone:not([data-suppressed="true"]):hover .speed-switch:hover {
+    .speed-zone:not([data-suppressed="true"]):hover .speed-switch:hover,
+    .speed-zone:not([data-suppressed="true"]):hover .pokemon-info-link:hover {
       color: rgba(244, 247, 255, .96);
     }
-    .speed-switch:focus-visible {
+    .speed-switch:focus-visible,
+    .pokemon-info-link:focus-visible {
       color: rgba(244, 247, 255, .94);
       outline-color: rgba(205, 216, 241, .34);
     }
@@ -454,7 +472,7 @@
 </style>
 </head>
 <body>
-<main class="visitor" id="visitor" aria-label="Hourly Pokemon visitor">
+<main class="visitor" id="visitor" aria-label="Pokemon visitor">
   <div class="atmosphere" aria-hidden="true"></div>
   <div class="aura" aria-hidden="true"></div>
   <div class="battle-terrain" aria-hidden="true"></div>
@@ -478,8 +496,9 @@
   <span class="emote" id="emote" aria-hidden="true"></span>
   <span class="loading" id="loading" aria-hidden="true"></span>
 
-  <div class="speed-zone" id="speedZone" aria-label="Pokemon animation speed">
+  <div class="speed-zone" id="speedZone" aria-label="Pokemon controls">
     <button class="speed-switch" id="speedSwitch" type="button">Slower</button>
+    <a class="pokemon-info-link" id="pokemonInfoLink" href="https://www.serebii.net/pokemon/" target="_blank" rel="noopener noreferrer">Pokemon</a>
   </div>
 </main>
 
@@ -500,6 +519,7 @@
   const loading = document.getElementById("loading");
   const speedZone = document.getElementById("speedZone");
   const speedSwitch = document.getElementById("speedSwitch");
+  const pokemonInfoLink = document.getElementById("pokemonInfoLink");
   const battleTerrain = visitor.querySelector(".battle-terrain");
 
   const params = new URLSearchParams(location.search);
@@ -542,6 +562,63 @@
 
   let spritePlaybackMode = readStoredSpeedMode();
   let speedChangeToken = 0;
+
+  const DISPLAY_NAME_OVERRIDES = {
+    "nidoran-f": "Nidoran♀",
+    "nidoran-m": "Nidoran♂",
+    "mr-mime": "Mr. Mime",
+    "mr-rime": "Mr. Rime",
+    "mime-jr": "Mime Jr.",
+    "farfetchd": "Farfetch'd",
+    "sirfetchd": "Sirfetch'd",
+    "type-null": "Type: Null",
+    "flabebe": "Flabébé",
+    "ho-oh": "Ho-Oh",
+    "porygon-z": "Porygon-Z",
+    "jangmo-o": "Jangmo-o",
+    "hakamo-o": "Hakamo-o",
+    "kommo-o": "Kommo-o",
+    "wo-chien": "Wo-Chien",
+    "chien-pao": "Chien-Pao",
+    "ting-lu": "Ting-Lu",
+    "chi-yu": "Chi-Yu"
+  };
+
+  const SEREBII_SLUG_OVERRIDES = {
+    "nidoran-f": "nidoranf",
+    "nidoran-m": "nidoranm",
+    "mr-mime": "mr.mime",
+    "mime-jr": "mimejr.",
+    "farfetchd": "farfetch%27d",
+    "sirfetchd": "sirfetch%27d",
+    "type-null": "type%3Anull",
+    "ho-oh": "ho-oh",
+    "porygon-z": "porygon-z",
+    "jangmo-o": "jangmo-o",
+    "hakamo-o": "hakamo-o",
+    "kommo-o": "kommo-o"
+  };
+
+  function displayPokemonName(name) {
+    if (DISPLAY_NAME_OVERRIDES[name]) return DISPLAY_NAME_OVERRIDES[name];
+    return String(name || "Pokemon")
+      .split("-")
+      .map(part => part ? part[0].toUpperCase() + part.slice(1) : part)
+      .join(" ");
+  }
+
+  function serebiiPokemonUrl(name) {
+    const slug = SEREBII_SLUG_OVERRIDES[name] || String(name || "").replace(/-/g, "");
+    return `https://www.serebii.net/pokemon/${slug}/`;
+  }
+
+  function updatePokemonInfoLink(pokemonData) {
+    if (!pokemonData) return;
+    const displayName = displayPokemonName(pokemonData.name);
+    pokemonInfoLink.textContent = `#${pokemonData.id} ${displayName}`;
+    pokemonInfoLink.href = serebiiPokemonUrl(pokemonData.name);
+    pokemonInfoLink.setAttribute("aria-label", `Open ${displayName} on Serebii`);
+  }
 
   function hashString(str) {
     let h = 2166136261;
@@ -1375,9 +1452,9 @@
     const targetWidth = Math.max(box.width + 52, box.width * 2.02, box.height * .90);
     const width = Math.max(132, Math.min(maxTerrainWidth, targetWidth));
     const height = Math.max(34, Math.min(82, Math.max(box.height * .23, width * .18)));
-    // The visual center of the ellipse sits a little below the contact line so
-    // the Pokemon appears planted into the patch instead of standing in front.
-    const centerY = contactY + height * .18;
+    // Keep the terrain centered close to the contact line so the Pokemon sits
+    // slightly deeper inside the patch instead of riding on its front edge.
+    const centerY = contactY + height * .07;
 
     visitor.style.setProperty("--terrain-left", `${centerX.toFixed(1)}px`);
     visitor.style.setProperty("--terrain-top", `${centerY.toFixed(1)}px`);
@@ -1415,6 +1492,7 @@
 
     currentVisitKey = next.key;
     current = next;
+    updatePokemonInfoLink(next);
     terrainSampleGeneration++;
     terrainContact = null;
     currentTypes = [];
@@ -1544,6 +1622,16 @@
 
   speedSwitch.addEventListener("dblclick", event => {
     event.preventDefault();
+    event.stopPropagation();
+  });
+
+
+  pokemonInfoLink.addEventListener("click", event => {
+    event.stopPropagation();
+    speedZone.dataset.suppressed = "true";
+  });
+
+  pokemonInfoLink.addEventListener("dblclick", event => {
     event.stopPropagation();
   });
 
