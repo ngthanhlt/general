@@ -498,7 +498,7 @@
 
   <div class="speed-zone" id="speedZone" aria-label="Pokemon controls">
     <button class="speed-switch" id="speedSwitch" type="button">Slower</button>
-    <a class="pokemon-info-link" id="pokemonInfoLink" href="https://www.serebii.net/pokemon/" target="_blank" rel="noopener noreferrer">Pokemon</a>
+    <a class="pokemon-info-link" id="pokemonInfoLink" href="https://bulbapedia.bulbagarden.net/wiki/Main_Page" target="_blank" rel="noopener noreferrer">Pokemon</a>
   </div>
 </main>
 
@@ -584,21 +584,6 @@
     "chi-yu": "Chi-Yu"
   };
 
-  const SEREBII_SLUG_OVERRIDES = {
-    "nidoran-f": "nidoranf",
-    "nidoran-m": "nidoranm",
-    "mr-mime": "mr.mime",
-    "mime-jr": "mimejr.",
-    "farfetchd": "farfetch%27d",
-    "sirfetchd": "sirfetch%27d",
-    "type-null": "type%3Anull",
-    "ho-oh": "ho-oh",
-    "porygon-z": "porygon-z",
-    "jangmo-o": "jangmo-o",
-    "hakamo-o": "hakamo-o",
-    "kommo-o": "kommo-o"
-  };
-
   function displayPokemonName(name) {
     if (DISPLAY_NAME_OVERRIDES[name]) return DISPLAY_NAME_OVERRIDES[name];
     return String(name || "Pokemon")
@@ -607,17 +592,18 @@
       .join(" ");
   }
 
-  function serebiiPokemonUrl(name) {
-    const slug = SEREBII_SLUG_OVERRIDES[name] || String(name || "").replace(/-/g, "");
-    return `https://www.serebii.net/pokemon/${slug}/`;
+  function bulbapediaPokemonUrl(name) {
+    const displayName = displayPokemonName(name);
+    const title = displayName.replace(/ /g, "_");
+    return `https://bulbapedia.bulbagarden.net/wiki/${encodeURIComponent(title)}`;
   }
 
   function updatePokemonInfoLink(pokemonData) {
     if (!pokemonData) return;
     const displayName = displayPokemonName(pokemonData.name);
     pokemonInfoLink.textContent = `#${pokemonData.id} ${displayName}`;
-    pokemonInfoLink.href = serebiiPokemonUrl(pokemonData.name);
-    pokemonInfoLink.setAttribute("aria-label", `Open ${displayName} on Serebii`);
+    pokemonInfoLink.href = bulbapediaPokemonUrl(pokemonData.name);
+    pokemonInfoLink.setAttribute("aria-label", `Open ${displayName} on Bulbapedia`);
   }
 
   function hashString(str) {
