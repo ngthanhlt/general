@@ -1,140 +1,136 @@
 # Poke-Breathe
 
-A small Notion-friendly widget with two modes: an hourly Pokémon visitor and a breathing orb.
+A small Notion-friendly widget with two modes: a visiting Pokémon and a breathing orb.
+
+Double-click or double-tap the widget to switch between **Play** and **Breathe**. The last selected mode is remembered.
 
 ## Play
 
-- A new Pokémon visitor each hour
-- The same visitor stays for the full hour
-- All available Pokémon species are eligible
-- Occasional shiny visitors, marked with a small yellow star
-- Animated Pokémon Showdown sprites
-- Time-based ambient colors for dawn, morning, noon, afternoon, evening, and night
-- Battle-style terrain matched to each Pokémon
-- Hover, click, and occasional idle reactions
-- Smooth entrance and departure animations
+A Pokémon drops by and stays for a while.
+
+- Visitors change on an irregular shared schedule
+- A Pokémon stays for at least 30 minutes and can remain for several hours
+- The same current visitor appears across devices loading the same GitHub page
+- All Pokémon species are eligible
+- About 1 in 40 visitors is shiny
+- Shiny Pokémon get a small yellow star marker
+- Animated Pokémon Showdown sprites are used when available
+- Time-of-day ambient colors change throughout the day
+- Battle-style terrain is selected from the Pokémon's habitat and types
+- Pokémon react to hovering, clicking/tapping, and occasional idle moments
+- Each Pokémon has a deterministic temperament: calm, curious, lively, shy, or sleepy
 
 ### Terrain
 
-Each Pokémon gets four ranked terrain options based on its PokéAPI habitat and types.
+Each Pokémon receives four ranked terrain options based on its habitat and types.
 
-The most suitable terrain appears most often:
+Possible terrain includes:
 
-- **Rank 1:** 52%
-- **Rank 2:** 26%
-- **Rank 3:** 14%
-- **Rank 4:** 8%
-
-Terrain options include:
-
-- Meadow
-- Forest
-- Route
-- City
 - Beach
 - Beach shore
-- River
+- City
+- Damp cave
 - Deep sea
 - Desert
-- Mountain
-- Thunder plains
-- Damp cave
 - Earthy cave
+- Forest
 - Ice cave
+- Meadow
+- Mountain
+- River
+- Route
+- Thunder plains
 - Volcano cave
 
-The terrain is positioned from the Pokémon's visible ground-contact area rather than from the sprite canvas, helping different body shapes and poses sit naturally on the battlefield.
+The final terrain is selected from those four with weighted probabilities and positioned using the visible ground-contact area of the sprite.
 
 ### Animation Speed
 
-Pokémon Showdown sprites were designed for battle, so their original animation can be quite fast.
+Animated sprites use an adaptive calmer playback speed rather than always playing at their original battle speed.
 
-Poke Breathe automatically calms each animation based on:
+Hover near the top of the Pokémon scene to reveal:
 
-- the original GIF frame speed
-- total loop length
-- Pokémon temperament
-- time of day
+- `Slower` / `As-is`
+- `#25 Pikachu`
 
-Naturally slower animations stay closer to their original timing, while faster battle animations are slowed more.
+On touch screens, tap the same area to reveal the controls temporarily.
 
-Hover near the speed control above the Pokémon to switch between:
+`Slower` applies a stronger slowdown. The selected speed mode is remembered on each device.
 
-- **Slower** — a stronger calming effect
-- **As-is** — the normal adaptive calm speed
-
-The selected setting is remembered in the browser.
+Clicking the Pokémon number and name opens its Bulbapedia page.
 
 ### Reactions
 
-Each Pokémon has a temperament:
+Pokémon can respond with punctuation, music notes, hearts, stars, text faces, and occasional type-related symbols.
 
-- Calm
-- Curious
-- Lively
-- Shy
-- Sleepy
-
-Temperament influences its reactions without limiting it to a single mood.
-
-Reactions can include punctuation, music, simple text faces, hearts, stars, and occasional symbols related to the Pokémon's type.
+Their temperament influences which reactions appear and how frequently they react without locking them into one personality.
 
 ## Breathe
 
-Four breathing patterns:
+A breathing orb for short guided breathing sessions.
 
-- **Coherent** — 5 in · 5 out
-- **Box** — 4 in · 4 hold · 4 out · 4 hold
-- **4-7-8** — 4 in · 7 hold · 8 out
-- **Relax** — 4 in · 6 out
+The orb expands and contracts with the current phase and displays the action and countdown inside it.
 
-The orb expands and contracts with each breathing phase and displays the current action and countdown.
+Available patterns:
+
+- **Coherent** — 5 seconds in, 5 seconds out
+- **Box** — 4 in, 4 hold, 4 out, 4 hold
+- **4-7-8** — 4 in, 7 hold, 8 out
+- **Relax** — 4 in, 6 out
+
+The layout adapts to both large displays and short Notion embeds.
 
 ## Switching Modes
 
-Double-click anywhere in the active scene to switch between **Play** and **Breathe**.
+Double-click or double-tap anywhere in the active scene to switch between **Play** and **Breathe**.
 
-The last selected mode is remembered in the browser.
+Interactive Pokémon controls are excluded so using the speed selector or Pokémon link does not accidentally switch modes.
+
+The last selected mode is saved locally.
 
 ## Appearance
 
-- Designed to blend into Notion
-- Light and dark theme support
-- Time-aware ambient colors
-- Responsive Pokémon and breathing-orb sizing
+Poke-Breathe is designed to sit quietly inside a Notion page.
+
+- Light and dark mode support
+- Responsive sizing
+- Time-aware ambient colors in Play mode
 - Reduced-motion support
+- Soft, transparent backgrounds that blend with the surrounding page
+
+## Files
+
+- `index.html` — switches between Play and Breathe
+- `pokemon.html` — Pokémon visitor
+- `breathing.html` — breathing orb
 
 ## URL Options
 
-Useful for testing or choosing a specific state:
+### General
 
 - `?mode=pokemon`
 - `?mode=breathing`
 - `?theme=light`
 - `?theme=dark`
-- `?pokemon=25` — show a specific Pokémon
-- `?shiny=0` or `?shiny=1`
-- `?hour=18` — preview a specific time-of-day ambience
-- `?spriteSlow=1.3` — manually override adaptive sprite slowdown
+
+### Pokémon
+
+- `?pokemon=25` — force a Pokémon
+- `?shiny=1` — force shiny
+- `?shiny=0` — force non-shiny
+- `?hour=18` — preview a time-of-day background
 - `?spriteMode=slower`
 - `?spriteMode=as-is`
-- `?terrain=off` — disable terrain
-- `?terrain=meadow`
-- `?terrain=forest`
-- `?terrain=desert`
-- `?terrain=deepsea`
-- `?demo=enter`
-- `?demo=leave`
-- `?demo=transition`
+- `?spriteSlow=1.3` — manual animation slowdown
+- `?terrain=off` — hide terrain
+- `?terrain=meadow` — force a terrain
 
-Terrain names can be forced using any of the available terrain names.
-
-Options can be combined:
-
-`?mode=pokemon&pokemon=25&hour=18&shiny=0&terrain=forest`
+Other terrain names can be used in place of `meadow`.
 
 ## Sources
 
-Play mode uses PokéAPI for Pokémon, type, and habitat data.
+Pokémon data comes from [PokéAPI](https://pokeapi.co/).
 
-Animated sprites and battle terrain assets come from the Pokémon Showdown / Smogon sprite and battle asset collections available through the PokéAPI sprites repository and Pokémon Showdown.
+Animated sprites and battle terrain assets come from [Pokémon Showdown](https://pokemonshowdown.com/) / Smogon.
+
+Pokémon information links open on [Bulbapedia](https://bulbapedia.bulbagarden.net/).
