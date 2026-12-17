@@ -427,6 +427,15 @@
     }
   }
 
+  @media (hover: none), (pointer: coarse) {
+    .speed-zone[data-touch-open="true"] .speed-switch,
+    .speed-zone[data-touch-open="true"] .pokemon-info-link {
+      opacity: .82;
+      pointer-events: auto;
+      transform: translate3d(0,0,0);
+    }
+  }
+
   .speed-switch:focus-visible,
   .pokemon-info-link:focus-visible {
     opacity: .88;
@@ -1587,8 +1596,38 @@
 
   updateSpeedSwitch();
 
-  speedZone.addEventListener("pointerleave", () => {
+  const touchControlsMedia = matchMedia("(hover: none), (pointer: coarse)");
+  let touchControlsTimer = null;
+
+  function hideTouchControls() {
+    clearTimeout(touchControlsTimer);
+    touchControlsTimer = null;
+    speedZone.dataset.touchOpen = "false";
+  }
+
+  function revealTouchControls() {
+    if (!touchControlsMedia.matches) return;
+    clearTimeout(touchControlsTimer);
     speedZone.dataset.suppressed = "false";
+    speedZone.dataset.touchOpen = "true";
+    touchControlsTimer = setTimeout(hideTouchControls, 4500);
+  }
+
+  speedZone.addEventListener("pointerdown", event => {
+    if (!touchControlsMedia.matches || event.pointerType === "mouse") return;
+    if (event.target === speedSwitch || event.target === pokemonInfoLink) return;
+    event.preventDefault();
+    event.stopPropagation();
+    revealTouchControls();
+  });
+
+  document.addEventListener("pointerdown", event => {
+    if (!touchControlsMedia.matches || speedZone.contains(event.target)) return;
+    hideTouchControls();
+  }, true);
+
+  speedZone.addEventListener("pointerleave", () => {
+    if (!touchControlsMedia.matches) speedZone.dataset.suppressed = "false";
   });
 
   speedSwitch.addEventListener("click", event => {
@@ -1597,6 +1636,7 @@
     const nextMode = spritePlaybackMode === "slower" ? "as-is" : "slower";
     speedZone.dataset.suppressed = "true";
     speedSwitch.blur();
+    hideTouchControls();
     applySpritePlaybackMode(nextMode);
   });
 
@@ -1609,6 +1649,7 @@
   pokemonInfoLink.addEventListener("click", event => {
     event.stopPropagation();
     speedZone.dataset.suppressed = "true";
+    hideTouchControls();
   });
 
   pokemonInfoLink.addEventListener("dblclick", event => {
